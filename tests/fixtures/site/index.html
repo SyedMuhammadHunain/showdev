@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Fixture site</title>
+    <style>
+      body { margin: 0; font: 32px sans-serif; }
+      header { position: fixed; inset: 0 0 auto; height: 80px; background: rgb(255, 0, 255); }
+      section { height: 1000px; }
+    </style>
+  </head>
+  <body>
+    <header>Fixed header</header>
+    <!-- 10 bands of 1000px, each a unique colour, so a test can tell where any pixel came from. -->
+    <section style="background: rgb(200, 0, 0)">0</section>
+    <section style="background: rgb(200, 20, 0)">1</section>
+    <section style="background: rgb(200, 40, 0)">2</section>
+    <section style="background: rgb(200, 60, 0)">3</section>
+    <section style="background: rgb(200, 80, 0)">4</section>
+    <section style="background: rgb(200, 100, 0)">
+      <img src="/lazy.svg" loading="lazy" width="400" height="400" alt="" style="display: block" />
+    </section>
+    <section style="background: rgb(200, 120, 0)">6</section>
+    <section style="background: rgb(200, 140, 0)">7</section>
+    <section style="background: rgb(200, 160, 0)">8</section>
+    <section style="background: rgb(200, 180, 0)">9</section>
+  </body>
+</html>

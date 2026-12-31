@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Moving</title>
+    <style>
+      body { margin: 0; background: #333; height: 5000px; position: relative; }
+      body > * { position: absolute; left: 400px; }
+      #track { top: 1380px; width: 500px; height: 140px; background: #000; }
+      #slider { top: 1400px; width: 100px; height: 100px; background: #0f0; animation: slide 2s linear infinite; }
+      @keyframes slide { to { transform: translateX(400px); } }
+    </style>
+  </head>
+  <body>
+    <canvas id="ball" style="top: 100px" width="800" height="300"></canvas>
+    <div id="track"></div>
+    <div id="slider"></div>
+    <img src="/move.gif" alt="" width="400" height="200" style="top: 2700px" />
+    <video src="/move.webm" autoplay muted loop width="640" height="360" style="top: 4000px"></video>
+    <script>
+      const canvas = document.getElementById('ball');
+      const pen = canvas.getContext('2d');
+      let ticks = 0;
+      (function draw() {
+        pen.fillStyle = '#000';
+        pen.fillRect(0, 0, 800, 300);
+        pen.fillStyle = '#f0f';
+        // Moves a fixed distance per browser frame, so an uneven recording shows up as uneven steps.
+        pen.fillRect((ticks++ * 2) % 700, 100, 100, 100);
+        requestAnimationFrame(draw);
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Hero</title>
+    <style>
+      body { margin: 0; background: #333; height: 3000px; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <script>
+      // Like most 3D sites: fills the first screen, and is wiped by a resize until the next frame.
+      const canvas = document.querySelector('canvas');
+      const pen = canvas.getContext('2d');
+      const fit = () => {
+        canvas.width = innerWidth;
+        canvas.height = innerHeight;
+      };
+      addEventListener('resize', fit);
+      fit();
+      let ticks = 0;
+      (function draw() {
+        pen.fillStyle = '#000';
+        pen.fillRect(0, 0, canvas.width, canvas.height);
+        pen.fillStyle = '#f0f';
+        pen.fillRect((ticks++ * 4) % 1300, 400, 100, 100);
+        requestAnimationFrame(draw);
+      })();
+    </script>
+  </body>
+</html>

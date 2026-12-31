@@ -1,0 +1,23 @@
+import { serve } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { Hono } from 'hono';
+import { SERVER_PORT } from '../shared/config.ts';
+import { captureRoutes } from './capture/routes.ts';
+import { exportRoutes } from './export/routes.ts';
+import { localOnly } from './local-only.ts';
+
+const app = new Hono();
+
+app.use('*', localOnly);
+app.route('/api', captureRoutes);
+app.route('/api', exportRoutes);
+app.use('*', serveStatic({ root: './dist' }));
+
+app.onError((error, context) => {
+  console.error(error);
+  return context.json({ error: { code: 'INTERNAL', message: 'Something went wrong.' } }, 500);
+});
+
+serve({ fetch: app.fetch, hostname: '127.0.0.1', port: SERVER_PORT }, () => {
+  console.log(`demo-cr server: http://127.0.0.1:${SERVER_PORT}`);
+});

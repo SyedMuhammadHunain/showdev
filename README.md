@@ -1,0 +1,54 @@
+# demo-cr
+
+Turn a website link into a cinematic 3D showcase video. Free, open source, no AI, and it runs on your own computer.
+
+> Early MVP.
+
+## You need
+
+- Node.js 22 or newer, and pnpm
+- FFmpeg
+- Google Chrome, or run `pnpm exec playwright install chromium`
+
+## Run
+
+```
+pnpm install
+pnpm dev
+```
+
+Open http://127.0.0.1:5173
+
+1. Paste a link and press **Capture**. `localhost` links work too. A page with animations takes about a minute.
+2. Click camera templates to add shots, 4 seconds each. The camera flies smoothly from one shot to the next.
+3. Choose **Zoom in**, **Zoom out** or **No zoom** for each shot.
+4. The background is picked to stand out from the page: white behind dark sites, dark behind light ones. Change it under **Background**.
+5. Press **Play** to preview.
+6. Press **Export MP4** and keep the tab open until it finishes.
+
+Without the dev server: `pnpm build && pnpm start`, then open http://127.0.0.1:4317
+
+Screenshots and videos are kept in `.demo-cr/`. Delete that folder to free up space.
+
+## Tests
+
+```
+pnpm test       # unit and integration
+pnpm test:e2e   # full flow in Chrome
+```
+
+## Add a camera template
+
+Copy a file in `src/shared/templates/`, change its `id`, name and poses, and register it in `index.ts` there. The pose fields are explained in `src/shared/types.ts`.
+
+## Animations on the page
+
+Whatever moves by itself on the page (3D scenes, CSS animations, GIFs, videos) keeps moving in your video. demo-cr records up to 4 such areas for 6 seconds each and loops them. Animations that wait for a scroll, hover or click stay still.
+
+## Limits
+
+One page per video, 1920x1080, no sound. Only the first 30,000 pixels of very long pages are used. Pages behind a login are not supported, and cookie banners may appear in the screenshot.
+
+## License
+
+MIT
