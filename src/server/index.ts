@@ -9,6 +9,8 @@ import { localOnly } from './local-only.ts';
 const app = new Hono();
 
 app.use('*', localOnly);
+// Answers once the server is up, for whoever started it and has to wait.
+app.get('/api/health', (context) => context.text('ok'));
 app.route('/api', captureRoutes);
 app.route('/api', exportRoutes);
 app.use('*', serveStatic({ root: './dist' }));

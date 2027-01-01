@@ -12,5 +12,11 @@ export default defineConfig({
     channel: 'chrome',
     launchOptions: { args: GPU_ARGS },
   },
-  webServer: { command: 'pnpm dev', url: 'http://127.0.0.1:5173', reuseExistingServer: true },
+  webServer: {
+    command: 'pnpm dev',
+    // Goes through the website to the server behind it, which can be the last to start.
+    url: 'http://127.0.0.1:5173/api/health',
+    reuseExistingServer: true,
+    stdout: 'pipe',
+  },
 });
