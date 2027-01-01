@@ -17,12 +17,17 @@ describe('pageNames', () => {
   const page = (title: string, sourceUrl: string) => ({ title, sourceUrl });
 
   it('uses the titles', () => {
-    expect(pageNames([page('Home', 'https://a.test/'), page('Pricing', 'https://a.test/pricing')]))
-      .toEqual(['Home', 'Pricing']);
+    expect(
+      pageNames([page('Home', 'https://a.test/'), page('Pricing', 'https://a.test/pricing')]),
+    ).toEqual(['Home', 'Pricing']);
   });
 
   it('adds the address where titles are the same', () => {
-    const pages = [page('Acme', 'https://a.test/'), page('Acme', 'https://a.test/pricing'), page('Blog', 'https://a.test/blog')];
+    const pages = [
+      page('Acme', 'https://a.test/'),
+      page('Acme', 'https://a.test/pricing'),
+      page('Blog', 'https://a.test/blog'),
+    ];
     expect(pageNames(pages)).toEqual(['Acme (a.test/)', 'Acme (a.test/pricing)', 'Blog']);
   });
 });

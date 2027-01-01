@@ -3,9 +3,10 @@ import { mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { Hono, type Context } from 'hono';
 import { DATA_DIR, LOOP_FRAMES } from '../../shared/config.ts';
-import type { ApiErrorBody, CaptureProgress } from '../../shared/types.ts';
+import type { ApiErrorBody, CaptureProgress, FindPagesResponse } from '../../shared/types.ts';
 import { capturePage } from './capture-page.ts';
 import { CaptureError } from './errors.ts';
+import { findPages } from './find-pages.ts';
 import { parseSiteUrl } from './parse-url.ts';
 import { captureProgress } from './progress.ts';
 
@@ -16,13 +17,8 @@ const FRAME_PATTERN = /^(\d{1,3})\.jpg$/;
 
 export const captureRoutes = new Hono();
 
-captureRoutes.post('/capture', async (context) => {
-  try {
-    const body: unknown = await context.req.json().catch(() => null);
-    if (typeof body !== 'object' || body === null || !('url' in body)) throw missingUrl();
-    if (typeof body.url !== 'string' || body.url.trim() === '') throw missingUrl();
-    const url = parseSiteUrl(body.url);
-
+captureRoutes.post('/capture', (context) =>
+  withSiteUrl(context, async (url) => {
     const id = randomUUID();
     const directory = captureDirectory(id);
     try {
@@ -32,6 +28,26 @@ captureRoutes.post('/capture', async (context) => {
       await rm(directory, { recursive: true, force: true });
       throw error;
     }
+  }),
+);
+
+captureRoutes.post('/pages', (context) =>
+  withSiteUrl(context, async (url) => {
+    const found: FindPagesResponse = { pages: await findPages(url) };
+    return context.json(found, 200);
+  }),
+);
+
+/** Reads the link from the request, and turns any failure into a message for the user. */
+async function withSiteUrl(
+  context: Context,
+  answer: (url: string) => Promise<Response>,
+): Promise<Response> {
+  try {
+    const body: unknown = await context.req.json().catch(() => null);
+    if (typeof body !== 'object' || body === null || !('url' in body)) throw missingUrl();
+    if (typeof body.url !== 'string' || body.url.trim() === '') throw missingUrl();
+    return await answer(parseSiteUrl(body.url));
   } catch (error) {
     const known =
       error instanceof CaptureError
@@ -45,7 +61,7 @@ captureRoutes.post('/capture', async (context) => {
     const failure: ApiErrorBody = { error: { code: known.code, message: known.message } };
     return context.json(failure, known.status);
   }
-});
+}
 
 captureRoutes.get('/capture/progress', (context) => {
   const progress: CaptureProgress = { message: captureProgress.get() };

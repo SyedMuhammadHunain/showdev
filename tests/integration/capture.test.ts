@@ -3,7 +3,7 @@ import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { captureRoutes } from '../../src/server/capture/routes.ts';
-import type { ApiErrorBody, CapturedPage } from '../../src/shared/types.ts';
+import type { ApiErrorBody, CapturedPage, FindPagesResponse } from '../../src/shared/types.ts';
 import { startFixtureSite } from '../fixture-server.ts';
 
 let site: Awaited<ReturnType<typeof startFixtureSite>>;
@@ -117,5 +117,36 @@ describe('a name that does not exist', () => {
     });
     expect(Date.now() - startedAt).toBeGreaterThan(15_000);
     expect(Date.now() - startedAt).toBeLessThan(30_000);
+  });
+});
+
+describe('finding the pages of a website', () => {
+  const find = (url: string) =>
+    captureRoutes.request('/pages', { method: 'POST', body: JSON.stringify({ url }) });
+
+  it('lists the pages the entered one links to, menu links first', async () => {
+    const response = await find(`${site.url}hub`);
+    expect(response.status).toBe(200);
+    const { pages } = (await response.json()) as FindPagesResponse;
+    expect(pages).toEqual(
+      [
+        ['hub', 'Hub'],
+        ['hub/pricing', 'Pricing'],
+        ['hub/about', 'About us'],
+        ['hub/blog', 'Blog'],
+        ['hub/work', 'Work'],
+        ['hub/broken', 'Careers'],
+      ].map(([path, name]) => ({ url: site.url + path, name })),
+    );
+  });
+
+  it('lists only the entered page when there are no others', async () => {
+    const { pages } = (await (await find(site.url)).json()) as FindPagesResponse;
+    expect(pages).toEqual([{ url: site.url, name: 'Fixture site' }]);
+  });
+
+  it('explains a link that cannot be opened', async () => {
+    const response = await find(`${site.url}nope`);
+    expect(((await response.json()) as ApiErrorBody).error.code).toBe('NOT_A_PAGE');
   });
 });

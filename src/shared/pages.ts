@@ -1,6 +1,8 @@
 import type { CapturedPage } from './types.ts';
 
 export const MAX_PAGES = 6;
+/** How many of the found pages are ticked to begin with: the entered one and the next three. */
+export const TICKED_PAGES = 4;
 
 /** What the user typed to add a page: a path on the entered website, or a link to any website. */
 export function pageLink(input: string, siteUrl: string): string {

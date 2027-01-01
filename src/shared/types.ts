@@ -72,6 +72,17 @@ export interface Shot {
   pageId: string;
 }
 
+/** A page of a website that can be captured. */
+export interface PageChoice {
+  url: string;
+  name: string;
+}
+
+export interface FindPagesResponse {
+  /** The entered page first. */
+  pages: PageChoice[];
+}
+
 /** Body of every non-2xx API response. */
 export interface ApiErrorBody {
   error: { code: string; message: string };

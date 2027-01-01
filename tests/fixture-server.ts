@@ -18,6 +18,17 @@ const plainPage = (colour: string) =>
 const generatedPages: Record<string, string> = {
   '/tall': `<title>Tall</title><body style="margin:0;background:#00f">
     <div style="height:19800px"></div><footer style="height:200px;background:#0f0">Footer</footer>`,
+  // A small website: /hub links to five pages, one of which is broken, and to things to leave out.
+  '/hub': `<title>Hub</title><body style="margin:0;height:2000px;background:#222">
+    <main><a href="/hub/blog">Blog</a> <a href="#part">Section</a> <a href="/hub?from=here">Again</a></main>
+    <nav><a href="/hub/pricing">Pricing</a> <a href="/hub/about">About us</a>
+      <a href="/login">Account</a> <a href="/leave">Log out</a></nav>
+    <footer><a href="/hub/work">Work</a> <a href="/hub/pricing#plans">Plans</a>
+      <a href="/hub/broken">Careers</a> <a href="/lazy.svg">Logo</a> <a href="https://example.invalid/">Friend</a></footer>`,
+  '/hub/pricing': `<title>Pricing</title><body style="margin:0;height:2000px;background:#1040d0">`,
+  '/hub/about': `<title>About</title><body style="margin:0;height:2000px;background:#107030">`,
+  '/hub/blog': `<title>Blog</title><body style="margin:0;height:2000px;background:#704010">`,
+  '/hub/work': `<title>Work</title><body style="margin:0;height:2000px;background:#501060">`,
   '/black': plainPage('#000'),
   '/pricing': `<title>Pricing</title><body style="margin:0;height:3000px;background:#1040d0">`,
   '/white': plainPage('#fff'),

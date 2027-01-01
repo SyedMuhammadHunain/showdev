@@ -15,6 +15,8 @@ export function App() {
   const pages = useShowcase((state) => state.pages);
   const shots = useShowcase((state) => state.shots);
   const background = useShowcase((state) => state.background);
+  const isChoosing = useShowcase((state) => state.found !== null);
+  const failedPages = useShowcase((state) => state.failedPages);
   const sceneError = useShowcase((state) => state.sceneError);
   // Store actions keep one identity, so the canvas does not see new callbacks on each render.
   const { applyPickedBackground, setHandle, setSceneError } = useShowcase.getState();
@@ -47,6 +49,11 @@ export function App() {
             {pages.length > 1 ? `${pages.length} pages` : page.title || page.sourceUrl}
           </p>
         </header>
+        {failedPages.map((failure) => (
+          <p key={failure} className="error" role="status">
+            Could not capture {failure}
+          </p>
+        ))}
         {truncated && (
           <p className="muted" role="status">
             {truncated} is very long, so only about the first{' '}
@@ -79,7 +86,7 @@ export function App() {
       </main>
       <aside className="panel" aria-label="Page and templates">
         <LinkForm />
-        <PageList />
+        {!isChoosing && <PageList />}
         <BackgroundPicker />
         <TemplatePicker />
       </aside>

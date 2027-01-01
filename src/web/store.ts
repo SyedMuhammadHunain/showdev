@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import { MAX_PAGES, pageLink } from '../shared/pages.ts';
+import { MAX_PAGES, pageLink, TICKED_PAGES } from '../shared/pages.ts';
 import { shotStartSeconds } from '../shared/timeline/index.ts';
-import type { CapturedPage, Shot } from '../shared/types.ts';
-import { captureMessage, capturePage } from './api.ts';
+import type { CapturedPage, PageChoice, Shot } from '../shared/types.ts';
+import { captureMessage, capturePage, findPages } from './api.ts';
 import { exportVideo } from './export/export-video.ts';
 import type { Background } from './scene/background.ts';
 import type { ShowcaseHandle } from './scene/handle.ts';
@@ -12,6 +12,12 @@ import type { ShowcaseHandle } from './scene/handle.ts';
  * frame, which must not notify React.
  */
 export const playhead = { seconds: 0 };
+
+/** The pages of a website, waiting for the user to choose which to capture. */
+export interface FoundPages {
+  siteUrl: string;
+  choices: (PageChoice & { isTicked: boolean })[];
+}
 
 export type ExportState =
   | { status: 'idle' }
@@ -34,6 +40,11 @@ interface ShowcaseState {
   /** The running capture is of one more page, not of a new website. */
   isAddingPage: boolean;
   addError: string | null;
+  found: FoundPages | null;
+  /** Which of several pages is being captured, e.g. "Page 2 of 4: Pricing". */
+  capturePosition: string;
+  /** Pages left out of the video, each with the reason. */
+  failedPages: string[];
   captureError: string | null;
   captureStep: string;
   handle: ShowcaseHandle | null;
@@ -45,7 +56,12 @@ interface ShowcaseState {
   previewSeconds: number;
   exportState: ExportState;
 
+  /** Captures the website at `url`, asking first which pages when it has several. */
   capture(url: string): Promise<void>;
+  toggleChoice(url: string): void;
+  addChoice(link: string): void;
+  cancelChoice(): void;
+  captureChosen(): Promise<void>;
   addPage(link: string): Promise<void>;
   removePage(pageId: string): void;
   chooseShotPage(pageId: string): void;
@@ -98,6 +114,47 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
     }
   }
 
+  /**
+   * Replaces the video's pages with these, captured one after another. A page that fails is left
+   * out and named; the old video stays only when every page fails.
+   */
+  async function captureSite(chosen: readonly PageChoice[], siteUrl: string): Promise<void> {
+    const pages: CapturedPage[] = [];
+    const failures: { name: string; message: string }[] = [];
+    for (const [i, { url, name }] of chosen.entries()) {
+      const isOneOfMany = chosen.length > 1;
+      set({ capturePosition: isOneOfMany ? `Page ${i + 1} of ${chosen.length}: ${name}` : '' });
+      try {
+        pages.push(await withProgress(() => capturePage(url)));
+      } catch (error) {
+        failures.push({ name, message: messageOf(error) });
+      }
+    }
+    set({ capturePosition: '' });
+    const [first] = pages;
+    if (!first) {
+      set({ isCapturing: false, captureError: failures[0]!.message });
+      return;
+    }
+    playhead.seconds = 0;
+    set({
+      pages,
+      siteUrl,
+      shotPageId: first.id,
+      shots: get().shots.map((shot) => ({ ...shot, pageId: first.id })),
+      found: null,
+      failedPages: failures.map(({ name, message }) => `${name}: ${message}`),
+      isBackgroundChosen: false,
+      isCapturing: false,
+      handle: null,
+      sceneError: null,
+      isPlaying: false,
+      activeShotId: null,
+      previewSeconds: 0,
+      exportState: { status: 'idle' },
+    });
+  }
+
   return {
     pages: [],
     shots: [],
@@ -108,6 +165,9 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
     isCapturing: false,
     isAddingPage: false,
     addError: null,
+    found: null,
+    capturePosition: '',
+    failedPages: [],
     captureError: null,
     captureStep: '',
     handle: null,
@@ -119,27 +179,54 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
 
     async capture(url) {
       if (get().isCapturing || isExporting(get())) return;
-      set({ isCapturing: true, captureError: null, addError: null });
+      set({ isCapturing: true, captureError: null, addError: null, found: null, failedPages: [] });
+      let pages: PageChoice[];
       try {
-        const page = await withProgress(() => capturePage(url));
-        playhead.seconds = 0;
-        set({
-          pages: [page],
-          siteUrl: page.sourceUrl,
-          shotPageId: page.id,
-          shots: get().shots.map((shot) => ({ ...shot, pageId: page.id })),
-          isBackgroundChosen: false,
-          isCapturing: false,
-          handle: null,
-          sceneError: null,
-          isPlaying: false,
-          activeShotId: null,
-          previewSeconds: 0,
-          exportState: { status: 'idle' },
-        });
+        pages = await withProgress(() => findPages(url));
       } catch (error) {
         set({ isCapturing: false, captureError: messageOf(error) });
+        return;
       }
+      const siteUrl = pages[0]!.url;
+      if (pages.length === 1) return captureSite(pages, siteUrl);
+      const choices = pages.map((page, i) => ({ ...page, isTicked: i < TICKED_PAGES }));
+      set({ isCapturing: false, found: { siteUrl, choices } });
+    },
+
+    toggleChoice(url) {
+      const { found, isCapturing } = get();
+      if (!found || isCapturing) return;
+      const isFull = found.choices.filter((choice) => choice.isTicked).length >= MAX_PAGES;
+      const choices = found.choices.map((choice) =>
+        choice.url === url ? { ...choice, isTicked: !choice.isTicked && !isFull } : choice,
+      );
+      set({ found: { ...found, choices } });
+    },
+
+    addChoice(link) {
+      const { found, isCapturing } = get();
+      if (!found || isCapturing || !link.trim()) return;
+      const url = pageLink(link, found.siteUrl);
+      if (!found.choices.some((choice) => choice.url === url)) {
+        const added = { url, name: link.trim(), isTicked: false };
+        set({ found: { ...found, choices: [...found.choices, added] } });
+      }
+      if (!get().found!.choices.find((choice) => choice.url === url)!.isTicked) {
+        get().toggleChoice(url);
+      }
+    },
+
+    cancelChoice() {
+      if (!get().isCapturing) set({ found: null, captureError: null });
+    },
+
+    async captureChosen() {
+      const { found, isCapturing } = get();
+      if (!found || isCapturing || isExporting(get())) return;
+      const chosen = found.choices.filter((choice) => choice.isTicked);
+      if (chosen.length === 0) return;
+      set({ isCapturing: true, captureError: null, addError: null, failedPages: [] });
+      await captureSite(chosen, found.siteUrl);
     },
 
     async addPage(link) {

@@ -61,7 +61,12 @@ it('no template sees further up or down the page than the pictures are loaded', 
           camera.lookAt(...view.target);
           camera.rotateZ(view.rollRadians);
           camera.updateMatrixWorld();
-          for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+          for (const [x, y] of [
+            [-1, -1],
+            [1, -1],
+            [1, 1],
+            [-1, 1],
+          ] as const) {
             const ray = new Vector3(x, y, 0.5).unproject(camera).sub(camera.position);
             const hit = camera.position.y - (ray.y * camera.position.z) / ray.z;
             furthest = Math.max(furthest, Math.abs(hit - view.target[1]));

@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CapturedPage } from '../shared/types.ts';
-import { capturePage } from './api.ts';
+import { capturePage, findPages } from './api.ts';
 import { useShowcase } from './store.ts';
 
-vi.mock('./api.ts', () => ({ capturePage: vi.fn(), captureMessage: vi.fn(async () => '') }));
+vi.mock('./api.ts', () => ({
+  capturePage: vi.fn(),
+  findPages: vi.fn(),
+  captureMessage: vi.fn(async () => ''),
+}));
 
 let captures = 0;
 const captured = (sourceUrl: string): CapturedPage => ({
@@ -24,7 +28,13 @@ const empty = useShowcase.getState();
 beforeEach(async () => {
   captures = 0;
   useShowcase.setState(empty, true);
-  vi.mocked(capturePage).mockReset().mockImplementation(async (url) => captured(url));
+  vi.mocked(capturePage)
+    .mockReset()
+    .mockImplementation(async (url) => captured(url));
+  // A website without other pages, unless a test says otherwise.
+  vi.mocked(findPages)
+    .mockReset()
+    .mockImplementation(async (url) => [{ url, name: 'Home' }]);
   await state().capture('https://a.test/');
 });
 
@@ -102,5 +112,79 @@ describe('background', () => {
     state().setBackground('white');
     await state().capture('https://b.test/');
     expect(state().applyPickedBackground('dark')).toBe('dark');
+  });
+});
+
+describe('a website with several pages', () => {
+  const site = ['', 'a', 'b', 'c', 'd', 'e', 'f'].map((path) => ({
+    url: `https://b.test/${path}`,
+    name: path || 'Home',
+  }));
+  const ticked = () => state().found!.choices.filter((choice) => choice.isTicked);
+
+  beforeEach(async () => {
+    vi.mocked(findPages).mockResolvedValue(site);
+    vi.mocked(capturePage).mockClear();
+    await state().capture('https://b.test/');
+  });
+
+  it('lists them with the first four ticked, and captures nothing yet', () => {
+    expect(ticked().map((choice) => choice.name)).toEqual(['Home', 'a', 'b', 'c']);
+    expect(capturePage).not.toHaveBeenCalled();
+    expect(state().isCapturing).toBe(false);
+  });
+
+  it('allows six ticks at most', () => {
+    for (const { url } of site.slice(4)) state().toggleChoice(url);
+    expect(ticked()).toHaveLength(6);
+  });
+
+  it('takes a page that is not linked', () => {
+    state().addChoice('/hidden');
+    expect(state().found!.choices.at(-1)).toEqual({
+      url: 'https://b.test/hidden',
+      name: '/hidden',
+      isTicked: true,
+    });
+  });
+
+  it('captures the ticked pages one after another, saying which', async () => {
+    const seen: string[] = [];
+    let running = 0;
+    vi.mocked(capturePage).mockImplementation(async (url) => {
+      expect((running += 1)).toBe(1);
+      seen.push(state().capturePosition);
+      await Promise.resolve();
+      running -= 1;
+      return captured(url);
+    });
+    state().toggleChoice('https://b.test/a');
+    await state().captureChosen();
+    expect(seen).toEqual(['Page 1 of 3: Home', 'Page 2 of 3: b', 'Page 3 of 3: c']);
+    expect(state().pages.map((page) => page.sourceUrl)).toEqual([
+      'https://b.test/',
+      'https://b.test/b',
+      'https://b.test/c',
+    ]);
+    expect(state().found).toBeNull();
+    expect(state().capturePosition).toBe('');
+  });
+
+  it('skips a page that fails, names it and keeps the others', async () => {
+    vi.mocked(capturePage).mockImplementation(async (url) => {
+      if (url.endsWith('/a')) throw new Error('The website answered with an error (404).');
+      return captured(url);
+    });
+    await state().captureChosen();
+    expect(state().pages).toHaveLength(3);
+    expect(state().failedPages).toEqual(['a: The website answered with an error (404).']);
+  });
+
+  it('keeps the list and the old video when every page fails', async () => {
+    vi.mocked(capturePage).mockRejectedValue(new Error('Down.'));
+    await state().captureChosen();
+    expect(state().captureError).toBe('Down.');
+    expect(state().found).not.toBeNull();
+    expect(state().pages.map((page) => page.sourceUrl)).toEqual(['https://a.test/']);
   });
 });

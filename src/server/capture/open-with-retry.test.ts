@@ -56,7 +56,10 @@ describe('openWithRetry', () => {
   it.each([100, 5_000, 12_000])(
     'gives the DNS message within 30s when each lookup takes %ims',
     async (tookMs) => {
-      const gone = site(Array.from({ length: 999 }, () => netError('ERR_NAME_NOT_RESOLVED')), tookMs);
+      const gone = site(
+        Array.from({ length: 999 }, () => netError('ERR_NAME_NOT_RESOLVED')),
+        tookMs,
+      );
       await expect(gone.open()).rejects.toThrow(
         'Could not find this website. Check the spelling, or your internet connection (DNS).',
       );

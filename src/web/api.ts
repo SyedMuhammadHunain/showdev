@@ -1,9 +1,30 @@
-import type { ApiErrorBody, CapturedPage, CaptureProgress } from '../shared/types.ts';
+import type {
+  ApiErrorBody,
+  CapturedPage,
+  CaptureProgress,
+  FindPagesResponse,
+  PageChoice,
+} from '../shared/types.ts';
+
+const UNREADABLE = 'The server sent a reply the app cannot read.';
 
 export async function capturePage(url: string): Promise<CapturedPage> {
+  const body = await post('/api/capture', url);
+  if (!isCapturedPage(body)) throw new Error(UNREADABLE);
+  return body;
+}
+
+/** The entered page and the pages it links to. */
+export async function findPages(url: string): Promise<PageChoice[]> {
+  const body = await post('/api/pages', url);
+  if (!isFindPagesResponse(body)) throw new Error(UNREADABLE);
+  return body.pages;
+}
+
+async function post(path: string, url: string): Promise<unknown> {
   let response: Response;
   try {
-    response = await fetch('/api/capture', {
+    response = await fetch(path, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ url }),
@@ -18,7 +39,6 @@ export async function capturePage(url: string): Promise<CapturedPage> {
       isApiErrorBody(body) ? body.error.message : `Capture failed (status ${response.status}).`,
     );
   }
-  if (!isCapturedPage(body)) throw new Error('The server sent a reply the app cannot read.');
   return body;
 }
 
@@ -38,6 +58,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isApiErrorBody(value: unknown): value is ApiErrorBody {
   return isRecord(value) && isRecord(value.error) && typeof value.error.message === 'string';
+}
+
+function isFindPagesResponse(value: unknown): value is FindPagesResponse {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.pages) &&
+    value.pages.length > 0 &&
+    value.pages.every(
+      (page) => isRecord(page) && typeof page.url === 'string' && typeof page.name === 'string',
+    )
+  );
 }
 
 function isCapturedPage(value: unknown): value is CapturedPage {

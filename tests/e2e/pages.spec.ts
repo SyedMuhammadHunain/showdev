@@ -158,3 +158,24 @@ test('two pages in one video', async ({ page }, info) => {
   await expect(page.locator('.shot')).toHaveCount(1);
   await expect(picker).toBeHidden();
 });
+
+test('the pages of a website are listed, and a broken one does not stop the rest', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByLabel('Website link').fill(`${site.url}hub`);
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
+
+  const list = page.getByRole('group', { name: 'Pages to capture' });
+  await expect(list.getByRole('checkbox')).toHaveCount(6, { timeout: 60_000 });
+  await expect(list.getByRole('checkbox', { checked: true })).toHaveCount(4);
+  for (const name of [/About us/, /Blog/]) await list.getByRole('checkbox', { name }).uncheck();
+  await list.getByRole('checkbox', { name: /Careers/ }).check();
+  await page.getByRole('button', { name: 'Capture 3 pages' }).click();
+
+  await expect(page.getByText(/Page 2 of 3/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/Could not capture Careers: .*404/)).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('.pages li')).toContainText(['Hub', 'Pricing']);
+  await page.getByRole('button', { name: /^Top-left/ }).click();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
+});
