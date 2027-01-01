@@ -2,3 +2,4 @@ node_modules/
 dist/
 .demo-cr/
 *.log
+.hallmark/

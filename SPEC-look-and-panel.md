@@ -46,7 +46,9 @@ Three parts, each useful by itself. Build order: L1, L2, L3. The cards of [SPEC-
 - Within one page the camera flies between shots exactly as before.
 - Replaced and removed: pages standing side by side, and the pull-back between tall and short pages.
 
-### L3. A tidy panel
+### L3. A redesigned app with a tidy panel
+
+The redesign covers the whole app: start screen, page choices, preview, shots, panel and export.
 
 - The controls are grouped in the order of the work: **Pages**, **Shots**, **Look** (background) and **Export**.
 - One group is open at a time. A closed group shows its state in a few words, such as "3 pages" or "White".
@@ -55,7 +57,8 @@ Three parts, each useful by itself. Build order: L1, L2, L3. The cards of [SPEC-
 - Preview, Play and the shot list stay visible whichever group is open.
 - Rarely needed explanations appear only where they matter, not permanently.
 - Everything works with the keyboard and a screen reader, and fits a 1280 x 720 window without sideways scrolling.
-- The panel is designed with the `hallmark` skill only. It keeps the app dark, so that the video is what stands out.
+- The app is designed with the `hallmark` skill only. It stays dark, so that the video is what stands out.
+- Shots are shown as a timeline: each as long as its share of the video, with the playing position on it.
 
 ## Success Criteria
 
