@@ -20,7 +20,7 @@ A free, open-source tool that turns a website link into a cinematic 3D showcase 
 
 **R1. Capture**
 - Accepts `http` and `https` links, including `localhost`, so unreleased sites work.
-- Captures the given page plus same-origin pages linked from it, up to 10 pages in total.
+- Captures the given page plus same-origin pages linked from it, up to 6 pages in total, and pages of other websites the user adds. See `SPEC-multi-page.md`.
 - Takes full-page screenshots at a 1440px viewport and 2x scale. Scrolls through first so lazy-loaded content appears.
 - Very tall pages are split into tiles to stay within GPU texture limits.
 - One failed page does not stop the others. The UI names the page and the reason.

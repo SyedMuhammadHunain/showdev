@@ -1,6 +1,6 @@
 # Spec Delta: Whole Website
 
-Status: approved
+Status: implemented
 
 ## Objective
 
@@ -51,6 +51,7 @@ Three parts, each useful by itself. Build order: P1, P2, P3.
 - Each page floats as its own sheet, side by side in the same space.
 - Every shot belongs to one page, shown in the shot list and changeable there. A new shot uses the page picked above the templates.
 - When the next shot is on another page, the camera flies across to it without a cut, within the same 1 to 2.5 seconds.
+- Between a tall page and a short one the camera pulls back and crosses near the top, so that a page stays in sight.
 - One background is used for the whole video, picked from all its pages together.
 
 ## Success Criteria
@@ -75,6 +76,8 @@ All boundaries in [SPEC.md](SPEC.md) apply. In addition:
 ## Out of Scope (Deferred)
 
 - Pages behind a login.
+- Waiting for long loading screens, and recording sites that only move when scrolled. `afterus.30fps.studio` needs both: its video shows its loading screen.
+- Flights across several pages from or to a tall one can still show only background for up to about 1.5 seconds.
 - Crawling the whole site beyond links on the entered page.
 - Showing a click that leads from one page to the next.
 - Title cards, music, vertical format.

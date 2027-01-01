@@ -34,6 +34,8 @@ The user's site, `hunain.me`, is the first real test.
 
 ### N3. Close-up and zoom
 
+The zoom setting was removed later: every shot now uses **Zoom in**. See `SPEC-multi-page.md`.
+
 - Each shot has a zoom setting: **Zoom in** (default), **Zoom out** or **No zoom**.
 - Distances are in page widths. Closer than about 0.6, the 2x screenshot starts to be enlarged, so 0.5 is the limit.
 
