@@ -16,7 +16,7 @@ async function request(url: string, init: RequestInit): Promise<Response> {
   try {
     response = await fetch(url, init);
   } catch {
-    throw new Error('Could not reach demo-cr. Check that it is still running, then try again.');
+    throw new Error('Could not reach show.dev. Check that it is still running, then try again.');
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as ApiErrorBody | null;

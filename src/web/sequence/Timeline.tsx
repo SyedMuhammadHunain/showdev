@@ -18,7 +18,7 @@ export function Timeline() {
   const isLocked = useShowcase((state) => state.exportState.status === 'running');
   const { play, pause, removeShot, setShotPage } = useShowcase.getState();
   const names = pageNames(pages);
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const spans = useMemo(() => shotSpans(shots, pages), [shots, pages]);
   const { blocks, minWidthRem } = timelineLayout(spans);
@@ -27,11 +27,11 @@ export function Timeline() {
   function remove(shotId: string): void {
     removeShot(shotId);
     // The focused button disappears with its block, which would drop keyboard users to the top.
-    headingRef.current?.focus();
+    sectionRef.current?.focus();
   }
 
   return (
-    <section className="sequence" aria-labelledby="sequence-heading">
+    <section className="sequence" aria-label="Timeline" ref={sectionRef} tabIndex={-1}>
       <div className="transport">
         <button
           type="button"
@@ -41,9 +41,6 @@ export function Timeline() {
         >
           {isPlaying ? 'Pause' : 'Play'}
         </button>
-        <h2 id="sequence-heading" ref={headingRef} tabIndex={-1}>
-          Timeline
-        </h2>
         <p className="muted num total">Total {seconds(total)}</p>
       </div>
 

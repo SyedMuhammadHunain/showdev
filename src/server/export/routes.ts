@@ -176,6 +176,6 @@ exportRoutes.get('/exports/:id/file', async (context) => {
   return context.body(Readable.toWeb(createReadStream(finalPath(id))) as ReadableStream, 200, {
     'Content-Type': 'video/mp4',
     'Content-Length': String(info.size),
-    'Content-Disposition': 'attachment; filename="demo-cr.mp4"',
+    'Content-Disposition': 'attachment; filename="show.dev.mp4"',
   });
 });

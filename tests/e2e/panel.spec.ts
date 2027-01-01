@@ -125,7 +125,7 @@ for (const [width, height] of [
 
     const remove = page.getByRole('button', { name: /^Remove shot 12/ });
     await remove.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Timeline' })).toBeFocused();
+    await expect(page.getByRole('region', { name: 'Timeline' })).toBeFocused();
   });
 }
 

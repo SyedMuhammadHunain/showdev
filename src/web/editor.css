@@ -14,19 +14,6 @@
   padding: var(--space-sm) var(--space-lg) var(--space-md);
 }
 
-.masthead {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-md);
-}
-
-.page-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Capped, so that a long notice never pushes the preview out of sight. */
 .notices {
   display: grid;

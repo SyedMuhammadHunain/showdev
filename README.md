@@ -1,4 +1,4 @@
-# demo-cr
+# show.dev
 
 Turn a website link into a cinematic 3D showcase video. Free, open source, no AI, and it runs on your own computer.
 
@@ -41,11 +41,11 @@ pnpm test:e2e   # full flow in Chrome
 
 ## Add a camera template
 
-Copy a file in `src/shared/templates/`, change its `id`, name and poses, and register it in `index.ts` there. The pose fields are explained in `src/shared/types.ts`.
+Copy a file in `src/shared/templates/`, change its `id`, name and poses, and register it in `index.ts` there. Give it an icon in `src/web/panel/TemplateIcon.tsx`. The pose fields are explained in `src/shared/types.ts`.
 
 ## Animations on the page
 
-Whatever moves by itself on the page (3D scenes, CSS animations, GIFs, videos) keeps moving in your video. demo-cr records up to 4 such areas for 6 seconds each and loops them. Animations that wait for a scroll, hover or click stay still.
+Whatever moves by itself on the page (3D scenes, CSS animations, GIFs, videos) keeps moving in your video. show.dev records up to 4 such areas for 6 seconds each and loops them. Animations that wait for a scroll, hover or click stay still.
 
 ## Limits
 
@@ -53,4 +53,4 @@ Up to 6 pages per video, 1920x1080, no sound. Only the first 30,000 pixels of ve
 
 ## License
 
-MIT
+MIT. The camera template icons are from [Tabler Icons](https://tabler.io/icons), also MIT, see `src/web/icons/LICENSE`.

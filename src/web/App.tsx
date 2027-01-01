@@ -20,8 +20,9 @@ export function App() {
       <main className="start">
         {/* The shape of the video to come. */}
         <div className="start-frame">
-          <h1>demo-cr</h1>
-          <p className="lead">Paste a website link to make a 3D showcase video.</p>
+          <h1>show.dev</h1>
+          <p className="lead">Make your website showcase</p>
+          <p className="muted">Paste your website link and get a 3D video of it, ready to share.</p>
           <LinkForm />
         </div>
       </main>
@@ -32,10 +33,7 @@ export function App() {
     <div className="editor">
       <main className="workspace">
         <header className="masthead">
-          <h1>demo-cr</h1>
-          <p className="muted page-title">
-            {pages.length > 1 ? `${pages.length} pages` : page.title || page.sourceUrl}
-          </p>
+          <h1>show.dev</h1>
         </header>
         <Notices />
         <div className="stage-area">

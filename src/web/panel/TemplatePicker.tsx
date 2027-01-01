@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { pageNames } from '../../shared/pages.ts';
 import { cameraTemplates } from '../../shared/templates/index.ts';
 import { useShowcase } from '../store.ts';
-import { PoseHint } from './PoseHint.tsx';
+import { TemplateIcon } from './TemplateIcon.tsx';
 
 export function TemplatePicker() {
   const isLocked = useShowcase((state) => state.exportState.status === 'running');
@@ -49,7 +49,7 @@ export function TemplatePicker() {
               disabled={isLocked}
               aria-describedby={`template-${template.id}`}
             >
-              <PoseHint pose={template.from} />
+              <TemplateIcon templateId={template.id} />
               <span>{template.name}</span>
             </button>
             <span id={`template-${template.id}`} hidden>

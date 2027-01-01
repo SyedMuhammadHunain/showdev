@@ -19,5 +19,5 @@ app.onError((error, context) => {
 });
 
 serve({ fetch: app.fetch, hostname: '127.0.0.1', port: SERVER_PORT }, () => {
-  console.log(`demo-cr server: http://127.0.0.1:${SERVER_PORT}`);
+  console.log(`show.dev server: http://127.0.0.1:${SERVER_PORT}`);
 });
