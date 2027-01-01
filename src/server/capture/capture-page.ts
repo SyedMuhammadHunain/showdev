@@ -5,6 +5,7 @@ import { MAX_PAGE_HEIGHT_CSS_PX } from '../../shared/config.ts';
 import type { CapturedPage, CapturedTile } from '../../shared/types.ts';
 import { CaptureError } from './errors.ts';
 import { launchBrowser } from './launch-browser.ts';
+import { openWithRetry } from './open-with-retry.ts';
 import { advanceFrame, freeze, splitAnimatedImages } from './page-clock.ts';
 import {
   loadLazyContent,
@@ -18,7 +19,6 @@ import { recordMoving } from './record-moving.ts';
 const VIEWPORT = { width: 1440, height: 900 };
 const SCALE = 2;
 const MAX_TILE_HEIGHT_PX = 4096;
-const NAVIGATION_TIMEOUT_MS = 30_000;
 const LOAD_TIMEOUT_MS = 10_000;
 const IDLE_TIMEOUT_MS = 3_000;
 const TOTAL_TIMEOUT_MS = 300_000;
@@ -107,11 +107,12 @@ export async function capturePage(
 async function openPage(page: Page, url: string): Promise<void> {
   let response;
   try {
-    response = await page.goto(url, {
-      waitUntil: 'domcontentloaded',
-      timeout: NAVIGATION_TIMEOUT_MS,
-    });
+    response = await openWithRetry(
+      (timeout) => page.goto(url, { waitUntil: 'domcontentloaded', timeout }),
+      () => captureProgress.set('Could not connect. Trying again'),
+    );
   } catch (error) {
+    if (error instanceof CaptureError) throw error;
     if (error instanceof errors.TimeoutError) throw tooSlow(error);
     if (error instanceof Error && error.message.includes('Download is starting')) {
       throw notAPage('That link downloads a file instead of showing a web page.', error);

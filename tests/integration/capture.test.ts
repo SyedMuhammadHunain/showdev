@@ -104,3 +104,18 @@ describe('capture errors', () => {
     expect(await readdir('.demo-cr/captures')).toEqual(before);
   });
 });
+
+describe('a name that does not exist', () => {
+  // .invalid is reserved, so no such website can ever appear.
+  it('is retried, then gives the DNS message within 30 seconds', async () => {
+    const startedAt = Date.now();
+    const response = await capture('https://demo-cr.invalid');
+    const body = (await response.json()) as ApiErrorBody;
+    expect(body.error).toEqual({
+      code: 'UNREACHABLE',
+      message: 'Could not find this website. Check the spelling, or your internet connection (DNS).',
+    });
+    expect(Date.now() - startedAt).toBeGreaterThan(15_000);
+    expect(Date.now() - startedAt).toBeLessThan(30_000);
+  });
+});
