@@ -1,23 +1,48 @@
 # show.dev
 
-Turn a website link into a cinematic 3D showcase video. Free, open source, no AI, and it runs on your own computer.
+Make your website showcase. Paste a link and get a 3D video of your website, ready to share.
 
-> Early MVP.
+[![A website floating in 3D while the camera moves across it](docs/demo.webp)](docs/demo.mp4)
 
-## You need
+Free, open source, no AI, no sign-up. It runs on your own computer, and nothing is uploaded.
 
-- Node.js 22 or newer, and pnpm
-- FFmpeg
-- Google Chrome, or run `pnpm exec playwright install chromium`
+![The editor: a preview, the shots on a timeline, and background colours taken from the website](docs/app.png)
 
-## Run
+## Install
+
+You need [Node.js](https://nodejs.org) 22 or newer, [Git](https://git-scm.com), [Google Chrome](https://www.google.com/chrome/) and FFmpeg.
+
+**1. FFmpeg and pnpm**
+
+Windows, in Command Prompt. Open a new window afterwards, so that it finds FFmpeg:
 
 ```
+winget install Gyan.FFmpeg
+npm install -g pnpm
+```
+
+Linux (Ubuntu, Debian; on others use your own package manager):
+
+```
+sudo apt install ffmpeg
+sudo npm install -g pnpm
+```
+
+**2. The app**, the same on both:
+
+```
+git clone https://github.com/SyedMuhammadHunain/showdev.git
+cd showdev
 pnpm install
-pnpm dev
+pnpm build
+pnpm start
 ```
 
-Open http://127.0.0.1:5173
+Open http://127.0.0.1:4317
+
+Every change is tested on Windows and Linux. macOS should work too (`brew install ffmpeg`), but is not tested.
+
+## Make a video
 
 1. Paste a link and press **Capture**. `localhost` links work too. A page with animations takes about a minute.
 2. When the website links to other pages, a list of them appears. Tick the ones you want and press **Capture**.
@@ -28,20 +53,19 @@ Open http://127.0.0.1:5173
 7. Press **Play** to preview.
 8. In **Export**, press **Export MP4** and keep the tab open until it finishes. The video downloads by itself, and **Download MP4** stays there.
 
-Without the dev server: `pnpm build && pnpm start`, then open http://127.0.0.1:4317
-
 Screenshots and videos are kept in `.demo-cr/`. Delete that folder to free up space.
 
-## Tests
+## When something goes wrong
 
-```
-pnpm test       # unit and integration
-pnpm test:e2e   # full flow in Chrome
-```
+- **FFmpeg "was not found"**: install it as above, then open a new terminal and start the app again.
+- **"No browser could be started"**: install Google Chrome, or run `pnpm exec playwright install chromium`.
+- **Linux without Chrome**: `pnpm exec playwright install --with-deps chromium`.
+- **"address already in use"**: the app is already running in another terminal. Close that one.
+- **Capturing is slow**: animated pages are recorded frame by frame, which takes longer without a graphics card.
 
-## Add a camera template
+## Work on the code
 
-Copy a file in `src/shared/templates/`, change its `id`, name and poses, and register it in `index.ts` there. Give it an icon in `src/web/panel/TemplateIcon.tsx`. The pose fields are explained in `src/shared/types.ts`.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Animations on the page
 
@@ -53,4 +77,8 @@ Up to 6 pages per video, 1920x1080, no sound. Only the first 30,000 pixels of ve
 
 ## License
 
-MIT. The camera template icons are from [Tabler Icons](https://tabler.io/icons), also MIT, see `src/web/icons/LICENSE`.
+[MIT](LICENSE). The camera template icons are from [Tabler Icons](https://tabler.io/icons), also MIT, see `src/web/icons/LICENSE`.
+
+The website in the demo is [Rustyard](https://rustyard.store), an [MIT-licensed project](https://github.com/rustyardorg/rustyard). show.dev is not affiliated with it.
+
+Only make videos of websites that are yours, or that you may use.
