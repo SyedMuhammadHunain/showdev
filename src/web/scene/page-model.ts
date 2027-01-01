@@ -10,7 +10,7 @@ import {
   type Material,
 } from 'three';
 import type { CapturedPage } from '../../shared/types.ts';
-import type { Background } from './background.ts';
+import { isLight, type Background } from './background.ts';
 import { halfWidthAt, roundedOutline, type OutlinePoint } from './page-outline.ts';
 
 const CORNER_RADIUS = 0.018;
@@ -150,9 +150,9 @@ export function buildPageModel(
     edge,
     shadow,
     setBackground(background) {
-      // The edge is a light rim, which only shows against dark; on white it needs to be grey.
-      edge.material.color.set(background === 'white' ? '#9ba1a9' : '#ffffff');
-      shadow.material.uniforms.strength!.value = background === 'white' ? 0.32 : 1;
+      // The edge is a light rim, which only shows against dark; on light it needs to be grey.
+      edge.material.color.set(isLight(background) ? '#9ba1a9' : '#ffffff');
+      shadow.material.uniforms.strength!.value = isLight(background) ? 0.32 : 1;
     },
     dispose() {
       for (const part of [...tiles, edge, shadow]) part.geometry.dispose();

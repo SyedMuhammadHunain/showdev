@@ -1,8 +1,8 @@
 import { extend } from '@react-three/fiber';
 import type { Ref } from 'react';
 import { Group, Mesh, PlaneGeometry, type ShaderMaterial } from 'three';
-import { backdropMaterial } from './backdrop.ts';
-import type { Background } from './background.ts';
+import { backdropMaterial, paintBackdrop } from './backdrop.ts';
+import { isColour, type Background } from './background.ts';
 import type { PageModel } from './page-model.ts';
 import type { RegionStore } from './region-store.ts';
 
@@ -12,9 +12,10 @@ extend({ Group, Mesh });
 // Shared by every canvas and never disposed by hand: each renderer frees its own GPU copy when it
 // goes.
 const backdropGeometry = new PlaneGeometry(2, 2);
-const backdropMaterials: Record<Background, ShaderMaterial> = {
+const backdropMaterials: Record<'dark' | 'white' | 'colour', ShaderMaterial> = {
   dark: backdropMaterial('dark'),
   white: backdropMaterial('white'),
+  colour: backdropMaterial('colour'),
 };
 
 export interface PlacedPage {
@@ -31,11 +32,12 @@ interface SceneContentProps {
 }
 
 export function SceneContent({ pages, background, pivotRef, contentRef }: SceneContentProps) {
+  if (isColour(background)) paintBackdrop(backdropMaterials.colour, background);
   return (
     <>
       <mesh
         geometry={backdropGeometry}
-        material={backdropMaterials[background]}
+        material={backdropMaterials[isColour(background) ? 'colour' : background]}
         renderOrder={-1}
         frustumCulled={false}
       />

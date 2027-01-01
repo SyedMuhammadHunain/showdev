@@ -101,17 +101,49 @@ describe('shots and pages', () => {
 
 describe('background', () => {
   it('follows the pages until the user chooses', async () => {
-    expect(state().applyPickedBackground('white')).toBe('white');
+    expect(state().applyPickedBackground('white', [])).toBe('white');
     state().setBackground('dark');
     await state().addPage('/pricing');
-    expect(state().applyPickedBackground('white')).toBe('dark');
+    expect(state().applyPickedBackground('white', [])).toBe('dark');
     expect(state().background).toBe('dark');
   });
 
   it('is picked again for a new website', async () => {
     state().setBackground('white');
     await state().capture('https://b.test/');
-    expect(state().applyPickedBackground('dark')).toBe('dark');
+    expect(state().applyPickedBackground('dark', [])).toBe('dark');
+  });
+
+  it('keeps a colour of the user\'s own', () => {
+    expect(state().applyPickedBackground('white', [])).toBe('white');
+    state().setCustomColour('#123456');
+    expect(state().applyPickedBackground('white', [])).toBe('#123456');
+    expect(state()).toMatchObject({ background: '#123456', isCustom: true });
+  });
+
+  it('keeps a chosen colour when pages change, and picks again for a new website', async () => {
+    state().setCustomColour('#123456');
+    await state().addPage('/pricing');
+    state().removePage('page-1');
+    expect(state().applyPickedBackground('white', [])).toBe('#123456');
+    await state().capture('https://b.test/');
+    expect(state().applyPickedBackground('white', [])).toBe('white');
+    // The colour is still there to go back to.
+    expect(state()).toMatchObject({ isCustom: false, customColour: '#123456' });
+  });
+
+  it('drops a finished export, and cannot change during one', () => {
+    useShowcase.setState({ exportState: { status: 'done', downloadUrl: '/x' } });
+    state().setCustomColour('#123456');
+    expect(state().exportState).toEqual({ status: 'idle' });
+    useShowcase.setState({ exportState: { status: 'running', percent: 0 } });
+    state().setCustomColour('#654321');
+    expect(state().background).toBe('#123456');
+  });
+
+  it('remembers what the edge of the pages is like', () => {
+    state().applyPickedBackground('white', [[0, 0, 0], [0, 0, 0]]);
+    expect(state().edge).toEqual([{ colour: [0, 0, 0], count: 2 }]);
   });
 });
 

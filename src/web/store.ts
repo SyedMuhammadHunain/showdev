@@ -4,7 +4,13 @@ import { shotStartSeconds } from '../shared/timeline/index.ts';
 import type { CapturedPage, PageChoice, Shot } from '../shared/types.ts';
 import { captureMessage, capturePage, findPages } from './api.ts';
 import { exportVideo } from './export/export-video.ts';
-import type { Background } from './scene/background.ts';
+import {
+  countColours,
+  type Background,
+  type Colour,
+  type ColourCount,
+  type Rgb,
+} from './scene/background.ts';
 import type { ShowcaseHandle } from './scene/handle.ts';
 
 /**
@@ -36,6 +42,11 @@ interface ShowcaseState {
   background: Background;
   /** A background the user picked stays when pages are added or removed. */
   isBackgroundChosen: boolean;
+  /** The background is the user's own colour, which has its own controls. */
+  isCustom: boolean;
+  customColour: Colour;
+  /** The colours down the sides of the pages, for judging what stands out from them. */
+  edge: ColourCount[];
   isCapturing: boolean;
   /** The running capture is of one more page, not of a new website. */
   isAddingPage: boolean;
@@ -69,8 +80,9 @@ interface ShowcaseState {
   addShot(templateId: string): void;
   removeShot(shotId: string): void;
   setBackground(background: Background): void;
-  /** Takes the background picked from the pages, and returns the one to show. */
-  applyPickedBackground(picked: Background): Background;
+  setCustomColour(colour: Colour): void;
+  /** Takes what was read from the pages, and returns the background to show. */
+  applyPickedBackground(picked: Background, edgeColours: readonly Rgb[]): Background;
   setHandle(handle: ShowcaseHandle | null): void;
   setSceneError(message: string): void;
   play(): void;
@@ -145,6 +157,8 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
       found: null,
       failedPages: failures.map(({ name, message }) => `${name}: ${message}`),
       isBackgroundChosen: false,
+      isCustom: false,
+      edge: [],
       isCapturing: false,
       handle: null,
       sceneError: null,
@@ -162,6 +176,9 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
     shotPageId: null,
     background: 'dark',
     isBackgroundChosen: false,
+    isCustom: false,
+    customColour: '#1d3a5f',
+    edge: [],
     isCapturing: false,
     isAddingPage: false,
     addError: null,
@@ -302,12 +319,30 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
     },
 
     setBackground(background) {
-      if (isExporting(get()) || get().background === background) return;
+      if (isExporting(get())) return;
+      if (get().background === background && !get().isCustom) return;
       // A finished video still shows the other background.
-      set({ background, isBackgroundChosen: true, exportState: { status: 'idle' } });
+      set({
+        background,
+        isCustom: false,
+        isBackgroundChosen: true,
+        exportState: { status: 'idle' },
+      });
     },
 
-    applyPickedBackground(picked) {
+    setCustomColour(colour) {
+      if (isExporting(get())) return;
+      set({
+        background: colour,
+        customColour: colour,
+        isCustom: true,
+        isBackgroundChosen: true,
+        exportState: { status: 'idle' },
+      });
+    },
+
+    applyPickedBackground(picked, edgeColours) {
+      set({ edge: countColours(edgeColours) });
       const { isBackgroundChosen, background } = get();
       if (isBackgroundChosen) return background;
       if (picked !== background) set({ background: picked, exportState: { status: 'idle' } });

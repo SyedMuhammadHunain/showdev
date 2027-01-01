@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { CapturedPage, Shot } from '../../shared/types.ts';
-import { pickBackground, type Background } from './background.ts';
+import { pickBackground, type Background, type Rgb } from './background.ts';
 import type { ShowcaseHandle } from './handle.ts';
 import { loadPage, type LoadedPage } from './loaded-page.ts';
 import { createShowcaseRig, type ShowcaseRig, type ShownPage } from './showcase-rig.tsx';
@@ -13,7 +13,7 @@ interface ShowcaseCanvasProps {
    * Called when the pages change, before `onReady`, with the background they stand out from.
    * Returns the one to show.
    */
-  onBackgroundPicked: (background: Background) => Background;
+  onBackgroundPicked: (background: Background, edgeColours: readonly Rgb[]) => Background;
   onReady: (handle: ShowcaseHandle | null) => void;
   onError: (message: string) => void;
 }
@@ -100,7 +100,9 @@ export function ShowcaseCanvas({
         edgeColours.push(...entry.edgeColours);
       }
       // Set here too, so the pages are never drawn on the wrong one first.
-      rig!.setBackground(callbacksRef.current.onBackgroundPicked(pickBackground(edgeColours)));
+      rig!.setBackground(
+        callbacksRef.current.onBackgroundPicked(pickBackground(edgeColours), edgeColours),
+      );
       rig!.show(shown);
       callbacksRef.current.onReady({
         canvas: rig!.canvas,
