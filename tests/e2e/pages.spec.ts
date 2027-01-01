@@ -1,5 +1,8 @@
+import { spawnSync } from 'node:child_process';
+import { writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { startFixtureSite } from '../fixture-server.ts';
+import { exportMp4 } from './export-mp4.ts';
 
 let site: Awaited<ReturnType<typeof startFixtureSite>>;
 test.beforeAll(async () => {
@@ -101,4 +104,57 @@ test('six tall pages fit in GPU memory and draw the same way every time', async 
   expect(megabytes(overviews)).toBeLessThan(450);
   // All six at full size would be several gigabytes.
   expect(megabytes(peak)).toBeLessThan(1600);
+});
+
+/** Fraction of the frame at `seconds` whose colour is near `colour`, give or take the shading. */
+function share(file: string, seconds: number, isColour: (r: number, g: number, b: number) => boolean) {
+  const { stdout } = spawnSync('ffmpeg', [
+    '-loglevel', 'error', '-ss', String(seconds), '-i', file, '-frames:v', '1',
+    '-vf', 'scale=192:108:in_color_matrix=bt709,format=rgb24', '-f', 'rawvideo', '-',
+  ]);
+  let hits = 0;
+  for (let i = 0; i < stdout.length; i += 3) {
+    if (isColour(stdout[i]!, stdout[i + 1]!, stdout[i + 2]!)) hits += 1;
+  }
+  return hits / (stdout.length / 3);
+}
+
+const isRed = (r: number, _: number, b: number) => r > 180 && b < 40;
+const isBlue = (r: number, g: number, b: number) => r < 40 && g > 40 && g < 90 && b > 180;
+
+test('two pages in one video', async ({ page }, info) => {
+  await page.goto('/');
+  await page.getByLabel('Website link').fill(site.url);
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Top-left/ })).toBeEnabled({ timeout: 60_000 });
+  await page.getByRole('radio', { name: 'White' }).check();
+
+  const add = page.getByRole('button', { name: 'Add page' });
+  await page.getByLabel('Add page').fill('/nope');
+  await add.click();
+  await expect(page.getByText('answered with an error (404)')).toBeVisible({ timeout: 60_000 });
+  await page.getByLabel('Add page').fill('/pricing');
+  await add.click();
+  const picker = page.getByLabel('Page for new shots');
+  await expect(picker).toBeVisible({ timeout: 60_000 });
+  // The user's choice outlives the new page.
+  await expect(page.getByRole('radio', { name: 'White' })).toBeChecked();
+
+  await picker.selectOption({ label: 'Fixture site' });
+  await page.getByRole('button', { name: /^Top-left/ }).click();
+  await page.getByRole('button', { name: /^Top-left/ }).click();
+  await page.getByLabel('Page for shot 2, Top-left start').selectOption({ label: 'Pricing' });
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
+
+  const file = info.outputPath('pages.mp4');
+  await writeFile(file, await exportMp4(page));
+  expect(share(file, 0.5, isRed)).toBeGreaterThan(0.3);
+  expect(share(file, 0.5, isBlue)).toBeLessThan(0.05);
+  // The last shot is on the second page.
+  expect(share(file, 8, isBlue)).toBeGreaterThan(0.3);
+  expect(share(file, 8, isRed)).toBeLessThan(0.05);
+
+  await page.getByRole('button', { name: 'Remove page Pricing' }).click();
+  await expect(page.locator('.shot')).toHaveCount(1);
+  await expect(picker).toBeHidden();
 });

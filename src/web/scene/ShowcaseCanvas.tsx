@@ -9,8 +9,11 @@ interface ShowcaseCanvasProps {
   pages: readonly CapturedPage[];
   shots: readonly Shot[];
   background: Background;
-  /** Called when the pages change, before `onReady`, with the background they stand out from. */
-  onBackgroundPicked: (background: Background) => void;
+  /**
+   * Called when the pages change, before `onReady`, with the background they stand out from.
+   * Returns the one to show.
+   */
+  onBackgroundPicked: (background: Background) => Background;
   onReady: (handle: ShowcaseHandle | null) => void;
   onError: (message: string) => void;
 }
@@ -96,10 +99,8 @@ export function ShowcaseCanvas({
         if (cancelled) return;
         edgeColours.push(...entry.edgeColours);
       }
-      const picked = pickBackground(edgeColours);
       // Set here too, so the pages are never drawn on the wrong one first.
-      rig!.setBackground(picked);
-      callbacksRef.current.onBackgroundPicked(picked);
+      rig!.setBackground(callbacksRef.current.onBackgroundPicked(pickBackground(edgeColours)));
       rig!.show(shown);
       callbacksRef.current.onReady({
         canvas: rig!.canvas,

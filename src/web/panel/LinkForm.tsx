@@ -2,8 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { useShowcase } from '../store.ts';
 
 export function LinkForm() {
-  const [url, setUrl] = useState(() => useShowcase.getState().pages[0]?.sourceUrl ?? '');
-  const isCapturing = useShowcase((state) => state.isCapturing);
+  const [url, setUrl] = useState(() => useShowcase.getState().siteUrl);
+  const isBusy = useShowcase((state) => state.isCapturing);
+  // A page being added reports next to its own field.
+  const isCapturing = useShowcase((state) => state.isCapturing && !state.isAddingPage);
   const error = useShowcase((state) => state.captureError);
   const step = useShowcase((state) => state.captureStep);
   const isLocked = useShowcase((state) => state.exportState.status === 'running');
@@ -37,7 +39,7 @@ export function LinkForm() {
         <button
           type="submit"
           className="button primary"
-          disabled={isCapturing || isLocked || url.trim() === ''}
+          disabled={isBusy || isLocked || url.trim() === ''}
         >
           {isCapturing ? 'Capturing...' : 'Capture'}
         </button>

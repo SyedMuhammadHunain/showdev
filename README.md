@@ -20,10 +20,11 @@ pnpm dev
 Open http://127.0.0.1:5173
 
 1. Paste a link and press **Capture**. `localhost` links work too. A page with animations takes about a minute.
-2. Click camera templates to add shots, 4 seconds each. The camera flies smoothly from one shot to the next.
-3. The background is picked to stand out from the page: white behind dark sites, dark behind light ones. Change it under **Background**.
-4. Press **Play** to preview.
-5. Press **Export MP4** and keep the tab open until it finishes.
+2. To show more pages, use **Add page** with a path such as `/pricing` or a link to any website, up to 6 pages.
+3. Click camera templates to add shots, 4 seconds each. The camera flies smoothly from one shot to the next, across pages too. With several pages, pick the page for new shots above the templates, or change it on each shot.
+4. The background is picked to stand out from the page: white behind dark sites, dark behind light ones. Change it under **Background**.
+5. Press **Play** to preview.
+6. Press **Export MP4** and keep the tab open until it finishes.
 
 Without the dev server: `pnpm build && pnpm start`, then open http://127.0.0.1:4317
 
@@ -46,7 +47,7 @@ Whatever moves by itself on the page (3D scenes, CSS animations, GIFs, videos) k
 
 ## Limits
 
-One page per video, 1920x1080, no sound. Only the first 30,000 pixels of very long pages are used. Pages behind a login are not supported, and cookie banners may appear in the screenshot.
+Up to 6 pages per video, 1920x1080, no sound. Only the first 30,000 pixels of very long pages are used. Pages behind a login are not supported, and cookie banners may appear in the screenshot.
 
 ## License
 

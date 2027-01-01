@@ -1,6 +1,9 @@
 import { MAX_PAGE_HEIGHT_CSS_PX } from '../shared/config.ts';
+import { pageNames } from '../shared/pages.ts';
+import type { CapturedPage } from '../shared/types.ts';
 import { BackgroundPicker } from './panel/BackgroundPicker.tsx';
 import { LinkForm } from './panel/LinkForm.tsx';
+import { PageList } from './panel/PageList.tsx';
 import { TemplatePicker } from './panel/TemplatePicker.tsx';
 import { ShowcaseCanvas } from './scene/ShowcaseCanvas.tsx';
 import { ExportControls } from './sequence/ExportControls.tsx';
@@ -10,14 +13,14 @@ import { useShowcase } from './store.ts';
 
 export function App() {
   const pages = useShowcase((state) => state.pages);
-  const page = pages[0];
   const shots = useShowcase((state) => state.shots);
   const background = useShowcase((state) => state.background);
   const sceneError = useShowcase((state) => state.sceneError);
   // Store actions keep one identity, so the canvas does not see new callbacks on each render.
-  const { setBackground, setHandle, setSceneError } = useShowcase.getState();
+  const { applyPickedBackground, setHandle, setSceneError } = useShowcase.getState();
   usePreview();
 
+  const [page] = pages;
   if (!page) {
     return (
       <main className="start">
@@ -28,22 +31,32 @@ export function App() {
     );
   }
 
+  const names = pageNames(pages);
+  /** The names of the pages a notice is about. */
+  const named = (isAffected: (captured: CapturedPage) => boolean) =>
+    names.filter((_, i) => isAffected(pages[i]!)).join(', ');
+  const truncated = named((captured) => captured.isTruncated);
+  const stillAnimations = named((captured) => captured.skippedRegionCount > 0);
+
   return (
     <div className="editor">
       <main className="workspace">
         <header>
           <h1>demo-cr</h1>
-          <p className="muted page-title">{page.title || page.sourceUrl}</p>
+          <p className="muted page-title">
+            {pages.length > 1 ? `${pages.length} pages` : page.title || page.sourceUrl}
+          </p>
         </header>
-        {page.isTruncated && (
+        {truncated && (
           <p className="muted" role="status">
-            This page is very long, so only about the first{' '}
+            {truncated} is very long, so only about the first{' '}
             {MAX_PAGE_HEIGHT_CSS_PX.toLocaleString('en-US')} pixels were captured.
           </p>
         )}
-        {page.skippedRegionCount > 0 && (
+        {stillAnimations && (
           <p className="muted" role="status">
-            Some animations could not be recorded, so they stay still in the video.
+            Some animations on {stillAnimations} could not be recorded, so they stay still in the
+            video.
           </p>
         )}
         <section className="stage" aria-label="Preview">
@@ -51,7 +64,7 @@ export function App() {
             pages={pages}
             shots={shots}
             background={background}
-            onBackgroundPicked={setBackground}
+            onBackgroundPicked={applyPickedBackground}
             onReady={setHandle}
             onError={setSceneError}
           />
@@ -66,6 +79,7 @@ export function App() {
       </main>
       <aside className="panel" aria-label="Page and templates">
         <LinkForm />
+        <PageList />
         <BackgroundPicker />
         <TemplatePicker />
       </aside>

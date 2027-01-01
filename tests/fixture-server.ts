@@ -19,6 +19,7 @@ const generatedPages: Record<string, string> = {
   '/tall': `<title>Tall</title><body style="margin:0;background:#00f">
     <div style="height:19800px"></div><footer style="height:200px;background:#0f0">Footer</footer>`,
   '/black': plainPage('#000'),
+  '/pricing': `<title>Pricing</title><body style="margin:0;height:3000px;background:#1040d0">`,
   '/white': plainPage('#fff'),
   '/endless': `<title>Endless</title><body style="margin:0"><script>
     const grow = () => { while (document.body.scrollHeight < scrollY + 3 * innerHeight)

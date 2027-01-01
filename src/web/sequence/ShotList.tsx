@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { pageNames } from '../../shared/pages.ts';
 import { findTemplate } from '../../shared/templates/index.ts';
 import { totalSeconds } from '../../shared/timeline/index.ts';
 import { useShowcase } from '../store.ts';
@@ -10,7 +11,8 @@ export function ShotList() {
   const isPlaying = useShowcase((state) => state.isPlaying);
   const hasHandle = useShowcase((state) => state.handle !== null);
   const isLocked = useShowcase((state) => state.exportState.status === 'running');
-  const { play, pause, removeShot } = useShowcase.getState();
+  const { play, pause, removeShot, setShotPage } = useShowcase.getState();
+  const names = pageNames(pages);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   function remove(shotId: string): void {
@@ -53,6 +55,20 @@ export function ShotList() {
                 <span className="shot-number">{index + 1}</span>
                 <span className="shot-name">{name}</span>
                 <span className="muted">{template?.durationSeconds}s</span>
+                {pages.length > 1 && (
+                  <select
+                    value={shot.pageId}
+                    onChange={(event) => setShotPage(shot.id, event.target.value)}
+                    disabled={isLocked}
+                    aria-label={`Page for shot ${index + 1}, ${name}`}
+                  >
+                    {pages.map((page, i) => (
+                      <option key={page.id} value={page.id}>
+                        {names[i]}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <button
                   type="button"
                   className="button quiet"
