@@ -197,3 +197,134 @@ test('both cards make the video five seconds longer, the same in every export', 
   expect(again).toHaveLength(frames.length);
   expect(again.every((frame, i) => frame.equals(frames[i]!))).toBe(true);
 });
+
+const hardTexts = {
+  // Wide letters with nowhere to break, at the most a title can hold.
+  wide: { title: 'W'.repeat(60), line: 'M'.repeat(80) },
+  words: { title: 'MMMM WWWW '.repeat(6).trim(), line: 'Every boat that came and went '.repeat(3).trim().slice(0, 80) },
+  emoji: { title: '🚀✨ Harbour Notes 👨‍👩‍👧‍👦🌊', line: '⚓'.repeat(40) },
+  urdu: { title: 'بندرگاہ کی ڈائری: ہر کشتی کی کہانی', line: 'روزانہ لکھی جانے والی یادیں، موسم اور سفر' },
+  link: { title: 'Harbour Notes', line: `harbour.example/journal/2027/${'the-longest-night-'.repeat(3)}`.slice(0, 80) },
+};
+
+/**
+ * Draws the closing card's last frame with these words, and compares it with the same card with next
+ * to no words: where the words are, and how much they stand out.
+ */
+function measureCard(page: Page, text: { title: string; line: string }, background: string) {
+  return page.evaluate(
+    async ({ path, text, background }) => {
+      // The dev server hands out the same module instance the app uses.
+      const { useShowcase } = await import(/* @vite-ignore */ path);
+      async function pixels(change: { title: string; line: string }): Promise<ImageData> {
+        useShowcase.getState().setCard('closing', { isOn: true, ...change });
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const { handle, previewSeconds } = useShowcase.getState();
+        handle.renderAt(previewSeconds);
+        const context = new OffscreenCanvas(1920, 1080).getContext('2d')!;
+        context.drawImage(handle.canvas, 0, 0);
+        return context.getImageData(0, 0, 1920, 1080);
+      }
+      useShowcase.getState().setBackground(background);
+      const bare = await pixels({ title: '.', line: '' });
+      const card = await pixels(text);
+
+      const luminance = (data: Uint8ClampedArray, i: number) => {
+        const [r, g, b] = [0, 1, 2].map((c) => {
+          const value = data[i + c]! / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      const isDark = background === 'dark';
+      // The backdrop where it is closest to the ink, anywhere words are allowed.
+      let backdrop = isDark ? 0 : 1;
+      for (let y = 108; y < 972; y += 2) {
+        for (let x = 192; x < 1728; x += 2) {
+          // The dot of the bare card is in the middle.
+          if (Math.abs(x - 960) < 100 && Math.abs(y - 540) < 100) continue;
+          const value = luminance(bare.data, (y * 1920 + x) * 4);
+          backdrop = isDark ? Math.max(backdrop, value) : Math.min(backdrop, value);
+        }
+      }
+      const box = { left: 1920, top: 1080, right: 0, bottom: 0 };
+      const rows: number[] = [];
+      for (let y = 0; y < 1080; y += 1) {
+        for (let x = 0; x < 1920; x += 1) {
+          const i = (y * 1920 + x) * 4;
+          if ([0, 1, 2].every((c) => Math.abs(card.data[i + c]! - bare.data[i + c]!) <= 12)) continue;
+          box.left = Math.min(box.left, x);
+          box.right = Math.max(box.right, x);
+          box.top = Math.min(box.top, y);
+          box.bottom = Math.max(box.bottom, y);
+          rows[y] = i;
+        }
+      }
+      return { box, backdrop, image: useShowcase.getState().handle.canvas.toDataURL('image/png') };
+    },
+    { path: '/src/web/store.ts', text, background },
+  );
+}
+
+for (const background of ['white', 'dark']) {
+  test(`hard texts stay inside the middle 80% on ${background}`, async ({ page }, info) => {
+    await capture(page);
+    for (const [name, text] of Object.entries(hardTexts)) {
+      const { box, image } = await measureCard(page, text, background);
+      await info.attach(name, { body: Buffer.from(image.split(',')[1]!, 'base64'), contentType: 'image/png' });
+      expect(box.left, name).toBeGreaterThanOrEqual(192);
+      expect(box.right, name).toBeLessThan(1728);
+      expect(box.top, name).toBeGreaterThanOrEqual(108);
+      expect(box.bottom, name).toBeLessThan(972);
+      // Something was written.
+      expect(box.right - box.left, name).toBeGreaterThan(300);
+    }
+  });
+
+  test(`card text has a contrast of 7:1 on ${background}`, async ({ page }) => {
+    await capture(page);
+    await measureCard(page, { title: 'HHHH', line: 'HHHH' }, background);
+    const contrasts = await page.evaluate(
+      async ({ path, isDark }) => {
+        const { useShowcase } = await import(/* @vite-ignore */ path);
+        const { handle } = useShowcase.getState();
+        const context = new OffscreenCanvas(1920, 1080).getContext('2d')!;
+        context.drawImage(handle.canvas, 0, 0);
+        const { data } = context.getImageData(0, 0, 1920, 1080);
+        const luminance = (i: number) => {
+          const [r, g, b] = [0, 1, 2].map((c) => {
+            const value = data[i + c]! / 255;
+            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+        };
+        // The lightest backdrop on Dark, the darkest on White, over everywhere words are allowed.
+        // The words are only in the middle, so the columns beside them are bare.
+        let backdrop = isDark ? 0 : 1;
+        for (let y = 108; y < 972; y += 2) {
+          for (let x = 192; x < 700; x += 2) {
+            const value = luminance((y * 1920 + x) * 4);
+            backdrop = isDark ? Math.max(backdrop, value) : Math.min(backdrop, value);
+          }
+        }
+        // The title is above the middle and the second line below it.
+        return [
+          [300, 520],
+          [565, 800],
+        ].map(([top, bottom]) => {
+          let ink = isDark ? 0 : 1;
+          for (let y = top!; y < bottom!; y += 1) {
+            for (let x = 760; x < 1160; x += 1) {
+              const value = luminance((y * 1920 + x) * 4);
+              ink = isDark ? Math.max(ink, value) : Math.min(ink, value);
+            }
+          }
+          return (Math.max(ink, backdrop) + 0.05) / (Math.min(ink, backdrop) + 0.05);
+        });
+      },
+      { path: '/src/web/store.ts', isDark: background === 'dark' },
+    );
+    console.log(`Contrast on ${background}: title ${contrasts[0]!.toFixed(2)}, line ${contrasts[1]!.toFixed(2)}`);
+    for (const value of contrasts) expect(value).toBeGreaterThanOrEqual(7);
+  });
+}
