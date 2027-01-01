@@ -39,7 +39,7 @@ export type EasingName = 'linear' | 'easeInOut';
 
 /**
  * Camera pose relative to the page, so one template fits pages of any height.
- * All lengths are in page widths. How close the camera gets is set by the shot's zoom. With yaw and pitch at 0 the camera faces the page squarely.
+ * All lengths are in page widths. With yaw and pitch at 0 the camera faces the page squarely.
  */
 export interface CameraPose {
   /** Positive moves the camera to the viewer's right of the page. */
@@ -65,12 +65,9 @@ export interface CameraTemplate {
   to: CameraPose;
 }
 
-export type Zoom = 'in' | 'out' | 'none';
-
 export interface Shot {
   id: string;
   templateId: string;
-  zoom: Zoom;
 }
 
 /** Body of every non-2xx API response. */

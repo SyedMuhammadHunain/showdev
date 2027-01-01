@@ -1,10 +1,7 @@
 import { useRef } from 'react';
 import { findTemplate } from '../../shared/templates/index.ts';
 import { totalSeconds } from '../../shared/timeline/index.ts';
-import type { Zoom } from '../../shared/types.ts';
 import { useShowcase } from '../store.ts';
-
-const zoomLabels: Record<Zoom, string> = { in: 'Zoom in', out: 'Zoom out', none: 'No zoom' };
 
 export function ShotList() {
   const shots = useShowcase((state) => state.shots);
@@ -13,7 +10,7 @@ export function ShotList() {
   const isPlaying = useShowcase((state) => state.isPlaying);
   const hasHandle = useShowcase((state) => state.handle !== null);
   const isLocked = useShowcase((state) => state.exportState.status === 'running');
-  const { play, pause, removeShot, setZoom } = useShowcase.getState();
+  const { play, pause, removeShot } = useShowcase.getState();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   function remove(shotId: string): void {
@@ -56,18 +53,6 @@ export function ShotList() {
                 <span className="shot-number">{index + 1}</span>
                 <span className="shot-name">{name}</span>
                 <span className="muted">{template?.durationSeconds}s</span>
-                <select
-                  value={shot.zoom}
-                  onChange={(event) => setZoom(shot.id, event.target.value as Zoom)}
-                  disabled={isLocked}
-                  aria-label={`Zoom for shot ${index + 1}, ${name}`}
-                >
-                  {Object.entries(zoomLabels).map(([zoom, label]) => (
-                    <option key={zoom} value={zoom}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
                 <button
                   type="button"
                   className="button quiet"

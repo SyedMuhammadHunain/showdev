@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { shotStartSeconds } from '../shared/timeline/index.ts';
-import type { CapturedPage, Shot, Zoom } from '../shared/types.ts';
+import type { CapturedPage, Shot } from '../shared/types.ts';
 import { captureMessage, capturePage } from './api.ts';
 import { exportVideo } from './export/export-video.ts';
 import type { Background } from './scene/background.ts';
@@ -37,7 +37,6 @@ interface ShowcaseState {
   capture(url: string): Promise<void>;
   addShot(templateId: string): void;
   removeShot(shotId: string): void;
-  setZoom(shotId: string, zoom: Zoom): void;
   setBackground(background: Background): void;
   setHandle(handle: ShowcaseHandle | null): void;
   setSceneError(message: string): void;
@@ -112,7 +111,7 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
     addShot(templateId) {
       if (isExporting(get())) return;
       const { shots } = get();
-      editShots([...shots, { id: crypto.randomUUID(), templateId, zoom: 'in' }], shots.length);
+      editShots([...shots, { id: crypto.randomUUID(), templateId }], shots.length);
     },
 
     removeShot(shotId) {
@@ -123,17 +122,6 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
       const remaining = shots.filter((shot) => shot.id !== shotId);
       // Show the shot that took the removed one's place, or the new last shot.
       editShots(remaining, Math.max(0, Math.min(index, remaining.length - 1)));
-    },
-
-    setZoom(shotId, zoom) {
-      if (isExporting(get())) return;
-      const { shots } = get();
-      const index = shots.findIndex((shot) => shot.id === shotId);
-      if (index < 0) return;
-      editShots(
-        shots.map((shot) => (shot.id === shotId ? { ...shot, zoom } : shot)),
-        index,
-      );
     },
 
     setBackground(background) {

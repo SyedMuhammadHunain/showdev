@@ -46,7 +46,7 @@ function segmentsOf(shots: readonly Shot[], page: PageSize): Segment[] {
   shots.forEach((shot, shotIndex) => {
     const template = templateOf(shot);
     const { durationSeconds } = template;
-    const aimAt = shotAim(template, shot.zoom, page);
+    const aimAt = shotAim(template, page);
     const previous = segments.at(-1);
     if (previous) append({ shotIndex, isTransition: true, ...transition(previous, aimAt) });
     append({ shotIndex, isTransition: false, durationSeconds, aimAt });

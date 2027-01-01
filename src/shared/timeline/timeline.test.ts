@@ -1,14 +1,13 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { cameraTemplates } from '../templates/index.ts';
-import type { Shot, Zoom } from '../types.ts';
+import type { Shot } from '../types.ts';
 import { frameCount, shotIndexAt, shotStartSeconds, totalSeconds, viewAt } from './index.ts';
 
 const pageOf = (heightInWidths: number) => ({ widthPx: 1000, heightPx: heightInWidths * 1000 });
 const page = pageOf(4);
-const shot = (templateId: string, zoom: Zoom = 'in'): Shot => ({ id: templateId, templateId, zoom });
+const shot = (templateId: string): Shot => ({ id: templateId, templateId });
 const shots = [shot('top-left'), shot('top-right'), shot('orbit')];
-const zooms: Zoom[] = ['in', 'out', 'none'];
 /** Page heights in page widths: from a single screen to the 30,000px capture limit. */
 const heights = [0.625, 1.5, 4, 20.8];
 
@@ -41,17 +40,10 @@ describe('sequence timing', () => {
   });
 });
 
-describe('zoom', () => {
-  it.each([
-    ['in', 0.75, 0.5],
-    ['out', 0.5, 0.9],
-    ['none', 0.6, 0.6],
-  ] as const)('%s goes from %s to %s page widths away', (zoom, start, end) => {
-    for (const template of cameraTemplates) {
-      const only = [shot(template.id, zoom)];
-      expect(viewAt(only, page, 0)!.distance).toBeCloseTo(start);
-      expect(viewAt(only, page, 4)!.distance).toBeCloseTo(end);
-    }
+describe('camera distance', () => {
+  it.each(cameraTemplates)('$name moves gently closer, from 0.75 to 0.5 page widths', ({ id }) => {
+    expect(viewAt([shot(id)], page, 0)!.distance).toBeCloseTo(0.75);
+    expect(viewAt([shot(id)], page, 4)!.distance).toBeCloseTo(0.5);
   });
 });
 
@@ -59,10 +51,10 @@ const everyPair = cameraTemplates.flatMap((a) =>
   cameraTemplates.flatMap((b) => heights.map((height) => [a.id, b.id, height] as const)),
 );
 
-describe.each(zooms)('camera with zoom %s', (zoom) => {
+describe('camera movement', () => {
   it.each(everyPair)('%s to %s on a page %s widths tall is smooth and stays on the page', (a, b, height) => {
     const tall = pageOf(height);
-    const pair = [shot(a, zoom), shot(b, zoom)];
+    const pair = [shot(a), shot(b)];
     const cameras = Array.from({ length: frameCount(pair, tall, 30) }, (_, i) =>
       cameraAt(pair, tall, i / 30),
     );
@@ -77,7 +69,7 @@ describe.each(zooms)('camera with zoom %s', (zoom) => {
       }
     }
     for (let i = 0; i < cameras.length; i += 6) {
-      expect(cameras[i]!.view.distance).toBeLessThanOrEqual(0.95);
+      expect(cameras[i]!.view.distance).toBeLessThanOrEqual(0.76);
       expect(pageShareOfFrame(cameras[i]!, height), `frame ${i}`).toBeGreaterThan(0.4);
     }
   });

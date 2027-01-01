@@ -28,7 +28,7 @@ test('link to a two-shot MP4', async ({ page }, info) => {
   }
   await page.getByRole('button', { name: /^Top-left/ }).click();
   await page.getByRole('button', { name: /^Bottom-right/ }).click();
-  await page.getByLabel('Zoom for shot 2').selectOption('Zoom out');
+  await expect(page.locator('.shot select')).toHaveCount(0);
   // 4s + a 2s flight from the top of a 10,000px page to its bottom + 4s.
   await expect(page.getByText('Total 10s')).toBeVisible();
 

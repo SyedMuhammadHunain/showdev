@@ -1,15 +1,14 @@
-import type { CameraPose, CameraTemplate, EasingName, Zoom } from '../types.ts';
+import type { CameraPose, CameraTemplate, EasingName } from '../types.ts';
 
 const VERTICAL_FOV_DEGREES = 35;
 /** Below 1 so that a sliver of background shows past the page's end and the page reads as floating. */
 const EDGE_MARGIN_RATIO = 0.8;
 
-/** Camera distance in page widths. Closer than about 0.6 a 2x screenshot starts to be enlarged. */
-const zoomDistance: Record<Zoom, { from: number; to: number }> = {
-  in: { from: 0.75, to: 0.5 },
-  out: { from: 0.5, to: 0.9 },
-  none: { from: 0.6, to: 0.6 },
-};
+/**
+ * Camera distance in page widths: every shot moves gently closer. Closer than about 0.6 a 2x
+ * screenshot starts to be enlarged.
+ */
+const DISTANCE = { from: 0.75, to: 0.5 };
 
 export interface PageSize {
   widthPx: number;
@@ -76,13 +75,9 @@ function ease(easing: EasingName, progress: number): number {
  * Camera aim during one shot. Only the two ends are kept inside the page: every aim between two
  * valid ends is valid too, and limiting each frame would put a kink in the movement.
  */
-export function shotAim(
-  template: CameraTemplate,
-  zoom: Zoom,
-  page: PageSize,
-): (seconds: number) => Aim {
-  const from = aimOf(template.from, zoomDistance[zoom].from, page);
-  const to = aimOf(template.to, zoomDistance[zoom].to, page);
+export function shotAim(template: CameraTemplate, page: PageSize): (seconds: number) => Aim {
+  const from = aimOf(template.from, DISTANCE.from, page);
+  const to = aimOf(template.to, DISTANCE.to, page);
   return (seconds) => {
     const progress = ease(template.easing, clamp(seconds / template.durationSeconds, 0, 1));
     return mapAim((key) => from[key] + (to[key] - from[key]) * progress);

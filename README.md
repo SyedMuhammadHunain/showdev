@@ -21,10 +21,9 @@ Open http://127.0.0.1:5173
 
 1. Paste a link and press **Capture**. `localhost` links work too. A page with animations takes about a minute.
 2. Click camera templates to add shots, 4 seconds each. The camera flies smoothly from one shot to the next.
-3. Choose **Zoom in**, **Zoom out** or **No zoom** for each shot.
-4. The background is picked to stand out from the page: white behind dark sites, dark behind light ones. Change it under **Background**.
-5. Press **Play** to preview.
-6. Press **Export MP4** and keep the tab open until it finishes.
+3. The background is picked to stand out from the page: white behind dark sites, dark behind light ones. Change it under **Background**.
+4. Press **Play** to preview.
+5. Press **Export MP4** and keep the tab open until it finishes.
 
 Without the dev server: `pnpm build && pnpm start`, then open http://127.0.0.1:4317
 
