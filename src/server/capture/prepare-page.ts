@@ -50,14 +50,16 @@ export async function loadLazyContent(page: Page, maxHeightPx: number): Promise<
   await scrollTo(page, 0);
 
   await page.evaluate(async (timeoutMs) => {
-    const images = Array.from(document.images, (image) =>
-      image.complete
-        ? Promise.resolve()
-        : new Promise((resolve) => {
-            image.addEventListener('load', resolve, { once: true });
-            image.addEventListener('error', resolve, { once: true });
-          }),
-    );
+    const images = Array.from(document.images, (image) => {
+      if (image.complete) return Promise.resolve();
+      const settled = new Promise((resolve) => {
+        image.addEventListener('load', resolve, { once: true });
+        image.addEventListener('error', resolve, { once: true });
+      });
+      // On a slow computer the browser can miss that a lazy image came near the screen.
+      image.loading = 'eager';
+      return settled;
+    });
     await Promise.race([
       Promise.all([document.fonts.ready, ...images]),
       new Promise((resolve) => setTimeout(resolve, timeoutMs)),
