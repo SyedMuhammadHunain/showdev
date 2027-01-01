@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { cameraTemplates } from '../templates/index.ts';
 import type { Shot } from '../types.ts';
 import {
+  dissolveSeconds,
   frameCount,
-  placePages,
+  momentAt,
   shotIndexAt,
   shotStartSeconds,
   totalSeconds,
@@ -61,36 +62,76 @@ describe('camera distance', () => {
 
 describe('several pages', () => {
   const pages = [pageOf(4, 'p0'), pageOf(1.5, 'p1'), pageOf(8, 'p2')];
+  const two = [shot('top-left', 'p0'), shot('orbit', 'p1')];
+  /** The 24 frames in which the first of two 4-second shots dissolves into the second. */
+  const dissolveFrames = Array.from({ length: 24 }, (_, i) => (96 + i) / 30);
 
-  it('stand side by side, apart, with their tops level', () => {
-    const places = placePages(pages);
-    expect(places[0]).toEqual({ x: 0, y: 0 });
-    for (let i = 1; i < pages.length; i += 1) {
-      // Wide enough that the shadows of neighbours do not overlap.
-      expect(places[i]!.x - places[i - 1]!.x).toBeGreaterThanOrEqual(1.32);
-      const top = places[i]!.y + pages[i]!.heightPx / pages[i]!.widthPx / 2;
-      expect(top).toBeCloseTo(2);
+  it('overlap their shots by 0.8 seconds for each change of page', () => {
+    expect(totalSeconds(two, pages)).toBeCloseTo(7.2);
+    expect(frameCount(two, pages, 30)).toBe(216);
+    const thereAndBack = [...two, shot('straight-on', 'p0')];
+    expect(totalSeconds(thereAndBack, pages)).toBeCloseTo(10.4);
+    expect(frameCount(thereAndBack, pages, 30)).toBe(312);
+  });
+
+  it('show both pages during the dissolve, and one otherwise', () => {
+    for (let frame = 0; frame < 216; frame += 1) {
+      const { take, incoming } = momentAt(two, pages, frame / 30)!;
+      const isDissolving = frame >= 96 && frame < 120;
+      expect(incoming !== null, `frame ${frame}`).toBe(isDissolving);
+      expect(take.pageId, `frame ${frame}`).toBe(frame < 120 ? 'p0' : 'p1');
+      if (incoming) expect(incoming.pageId).toBe('p1');
     }
   });
 
-  it('are each filmed where they stand, as they would be alone', () => {
-    const places = placePages(pages);
-    for (const [i, { id }] of pages.entries()) {
-      for (const seconds of [0, 2, 4]) {
-        const alone = viewAt([shot('top-left', id)], [pages[i]!], seconds)!;
-        const among = viewAt([shot('top-left', id)], pages, seconds)!;
-        expect(among.x).toBeCloseTo(alone.x + places[i]!.x);
-        expect(among.y).toBeCloseTo(alone.y + places[i]!.y);
-      }
+  it('fade the second page in without a step', () => {
+    const mixes = [0, ...dissolveFrames.map((s) => momentAt(two, pages, s)!.incoming!.mix), 1];
+    for (let i = 1; i < mixes.length; i += 1) {
+      expect(mixes[i]! - mixes[i - 1]!, `frame ${i}`).toBeGreaterThan(0);
+      expect(mixes[i]! - mixes[i - 1]!, `frame ${i}`).toBeLessThan(0.07);
     }
   });
 
-  it('are flown between without a cut, in 1 to 2.5 seconds', () => {
-    const across = [shot('top-left', 'p0'), shot('top-left', 'p2')];
-    const flight = shotStartSeconds(across, pages, 1) - 4;
-    expect(flight).toBeGreaterThanOrEqual(1);
-    expect(flight).toBeLessThanOrEqual(2.5);
-    expect(shotIndexAt(across, pages, 4 + flight / 2)).toBe(1);
+  it('keep both cameras on their own shots, moving, each as on its page alone', () => {
+    for (const seconds of dissolveFrames) {
+      const { take, incoming } = momentAt(two, pages, seconds)!;
+      expect(take.view).toEqual(viewAt([two[0]!], [pages[0]!], seconds));
+      expect(incoming!.view).toEqual(viewAt([two[1]!], [pages[1]!], seconds - 3.2));
+      const next = momentAt(two, pages, seconds + 1 / 30)!;
+      expect(next.take.view.position).not.toEqual(take.view.position);
+    }
+  });
+
+  it('film a page the same wherever it comes in the video', () => {
+    for (const { id } of pages) {
+      const among = viewAt([shot('top-left', id)], pages, 2);
+      expect(among).toEqual(viewAt([shot('top-left', id)], [pageOf(0, id), ...pages].slice(1), 2));
+    }
+  });
+
+  it('count a dissolve as part of the shot coming in, which starts on its own after it', () => {
+    expect([3.1, 3.2, 3.9, 4, 7].map((s) => shotIndexAt(two, pages, s))).toEqual([0, 1, 1, 1, 1]);
+    expect(shotStartSeconds(two, pages, 0)).toBe(0);
+    expect(shotStartSeconds(two, pages, 1)).toBeCloseTo(4);
+  });
+
+  it('start a flight from a page it dissolved to, as from any other', () => {
+    const then = [...two, shot('bottom-right', 'p1')];
+    const alone = [shot('orbit', 'p1'), shot('bottom-right', 'p1')];
+    // 3.2s in, the second shot and what follows run as they would by themselves.
+    for (const seconds of [4, 4.9, 6, 9]) {
+      const expected = viewAt(alone, pages, seconds - 3.2)!.position;
+      viewAt(then, pages, seconds)!.position.forEach((value, i) => expect(value).toBeCloseTo(expected[i]!));
+    }
+    expect(totalSeconds(then, pages)).toBeCloseTo(3.2 + totalSeconds(alone, pages));
+  });
+
+  it('dissolve for no more than half of a short shot, in whole frames', () => {
+    expect(dissolveSeconds(4, 4)).toBe(0.8);
+    expect(dissolveSeconds(1, 4)).toBe(0.5);
+    expect(dissolveSeconds(4, 1.25)).toBeCloseTo(18 / 30);
+    // A shot between two others is never dissolving at both ends at once.
+    expect(2 * dissolveSeconds(1, 1)).toBeLessThanOrEqual(1);
   });
 
   it('refuse a shot of a page that is not there', () => {
@@ -130,52 +171,6 @@ describe('camera movement', () => {
       expect(pageShareOfFrame(cameras[i]!, height), `frame ${i}`).toBeGreaterThan(0.4);
     }
   });
-
-  // Six pages is the limit, so the ends of a row of six are the longest flight there is.
-  const row = (first: number, last: number) =>
-    [first, 1.5, 4, 0.625, 8, last].map((height, i) => pageOf(height, `p${i}`));
-
-  it.each(everyPair)('%s to %s is as smooth across six pages (%s widths tall)', (a, b, height) => {
-    for (const pages of [row(height, height), row(height, 0.625), row(0.625, height)]) {
-      expectSmooth(framesOf([shot(a, 'p0'), shot(b, 'p5')], pages));
-      expectSmooth(framesOf([shot(a, 'p5'), shot(b, 'p0')], pages));
-      expectSmooth(framesOf([shot(a, 'p0'), shot(b, 'p1'), shot(a, 'p0')], pages));
-    }
-  });
-});
-
-describe('flights between a tall page and a short one', () => {
-  /** Pages by their height at the 1440px capture width, as pairs that once flew through nothing. */
-  const pairs = [
-    [15_000, 1_500],
-    [29_650, 1_800],
-    [30_000, 900],
-    [9_123, 5_000],
-  ] as const;
-
-  it.each(pairs)('%i and %i px: a page stays in sight, smoothly, both ways', (tall, short) => {
-    const pages = [pageOf(tall / 1440, 'p0'), pageOf(short / 1440, 'p1')];
-    let longestEmpty = 0;
-    for (const first of cameraTemplates) {
-      for (const second of cameraTemplates) {
-        for (const [from, to] of [['p0', 'p1'], ['p1', 'p0']] as const) {
-          const shots = [shot(first.id, from), shot(second.id, to)];
-          const arrival = shotStartSeconds(shots, pages, 1);
-          const frames = (arrival - first.durationSeconds) * 30;
-          expect(frames).toBeCloseTo(Math.round(frames));
-          expect(frames).toBeGreaterThanOrEqual(30 - 0.001);
-          expect(frames).toBeLessThanOrEqual(75 + 0.001);
-
-          const cameras = framesOf(shots, pages);
-          expectSmooth(cameras);
-          const inFlight = cameras.slice(first.durationSeconds * 30, Math.round(arrival * 30));
-          const empty = inFlight.filter((camera) => shareOfPages(camera, pages) < 0.1).length;
-          longestEmpty = Math.max(longestEmpty, empty / 30);
-        }
-      }
-    }
-    expect(longestEmpty, 'seconds of almost only background').toBeLessThanOrEqual(0.25);
-  });
 });
 
 function cameraAt(sequence: Shot[], pages: ScenePage[], seconds: number) {
@@ -188,9 +183,8 @@ function cameraAt(sequence: Shot[], pages: ScenePage[], seconds: number) {
   return { view, camera, position: new Vector3(...view.position) };
 }
 
-/** Fraction of a grid of screen points that land on a page. */
-function shareOfPages({ camera }: ReturnType<typeof cameraAt>, pages: ScenePage[]): number {
-  const places = placePages(pages);
+/** Fraction of a grid of screen points that land on the page. */
+function pageShareOfFrame({ camera }: ReturnType<typeof cameraAt>, height: number): number {
   let hits = 0;
   const steps = 16;
   for (let i = 0; i < steps; i += 1) {
@@ -201,16 +195,8 @@ function shareOfPages({ camera }: ReturnType<typeof cameraAt>, pages: ScenePage[
       const distance = -camera.position.z / ray.z;
       if (distance <= 0) continue;
       const point = ray.multiplyScalar(distance).add(camera.position);
-      const isOnPage = pages.some(
-        (page, k) =>
-          Math.abs(point.x - places[k]!.x) <= 0.5 &&
-          Math.abs(point.y - places[k]!.y) <= page.heightPx / page.widthPx / 2,
-      );
-      if (isOnPage) hits += 1;
+      if (Math.abs(point.x) <= 0.5 && Math.abs(point.y) <= height / 2) hits += 1;
     }
   }
   return hits / steps ** 2;
 }
-
-const pageShareOfFrame = (camera: ReturnType<typeof cameraAt>, height: number) =>
-  shareOfPages(camera, [pageOf(height)]);

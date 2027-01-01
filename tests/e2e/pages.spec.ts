@@ -48,10 +48,10 @@ function countTextureBytes() {
 }
 
 /**
- * Films six copies of the captured page, each with its own textures, and flies the row from end to
- * end. Also draws three moments again after the camera was far away.
+ * Films six copies of the captured page, each with its own textures, and plays them from end to
+ * end. Also draws some moments again after the camera was far away.
  */
-function flySixPages(page: Page) {
+function playSixPages(page: Page) {
   return page.evaluate(async (store) => {
     // The dev server hands out the same module instance the app uses.
     const { useShowcase } = await import(/* @vite-ignore */ store);
@@ -73,7 +73,8 @@ function flySixPages(page: Page) {
       handle.renderAt(seconds);
       return handle.canvas.toDataURL();
     };
-    const moments = [1, 4.6, 8];
+    // The second and third are in the middle of the dissolves.
+    const moments = [1, 3.6, 6.8, 8];
     const first: string[] = [];
     for (const seconds of moments) first.push(await draw(seconds));
     for (let seconds = 0; seconds < 13; seconds += 0.2) await draw(seconds);
@@ -94,7 +95,7 @@ test('six tall pages fit in GPU memory and draw the same way every time', async 
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Top-left/ })).toBeEnabled({ timeout: 60_000 });
 
-  const { overviews, peak, isRepeatable } = await flySixPages(page);
+  const { overviews, peak, isRepeatable } = await playSixPages(page);
   const megabytes = (bytes: number) => Math.round(bytes / 1024 / 1024);
   console.log(
     `GPU textures for six 30,000px pages: ${megabytes(overviews)} MB of small copies, ` +
@@ -151,8 +152,8 @@ test('two pages in one video', async ({ page }, info) => {
   expect(share(file, 0.5, isRed)).toBeGreaterThan(0.3);
   expect(share(file, 0.5, isBlue)).toBeLessThan(0.05);
   // The last shot is on the second page.
-  expect(share(file, 8, isBlue)).toBeGreaterThan(0.3);
-  expect(share(file, 8, isRed)).toBeLessThan(0.05);
+  expect(share(file, 6.5, isBlue)).toBeGreaterThan(0.3);
+  expect(share(file, 6.5, isRed)).toBeLessThan(0.05);
 
   await page.getByRole('button', { name: 'Remove page Pricing' }).click();
   await expect(page.locator('.shot')).toHaveCount(1);

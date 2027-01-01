@@ -48,10 +48,8 @@ Three parts, each useful by itself. Build order: P1, P2, P3.
 
 **In the video**
 
-- Each page floats as its own sheet, side by side in the same space.
 - Every shot belongs to one page, shown in the shot list and changeable there. A new shot uses the page picked above the templates.
-- When the next shot is on another page, the camera flies across to it without a cut, within the same 1 to 2.5 seconds.
-- Between a tall page and a short one the camera pulls back and crosses near the top, so that a page stays in sight.
+- When the next shot is on another page, the first page dissolves into it. This replaced the side-by-side pages and the flights between them: see L2 in [SPEC-look-and-panel.md](SPEC-look-and-panel.md).
 - One background is used for the whole video, picked from all its pages together.
 
 ## Success Criteria
@@ -59,7 +57,7 @@ Three parts, each useful by itself. Build order: P1, P2, P3.
 1. A site whose name fails twice and then resolves is captured without the user doing anything. A name that never resolves gives the DNS message within 30 seconds.
 2. The zoom menu is gone, and existing camera smoothness tests still pass.
 3. On a fixture site with 5 linked pages, the list shows them, 4 are ticked, and a two-page video shows both pages in the exported MP4.
-4. The flight between two pages passes the same smoothness limit as other transitions.
+4. Replaced by the dissolve: see [SPEC-look-and-panel.md](SPEC-look-and-panel.md).
 5. If one of three pages fails, the other two can still be used and the UI names the failed one.
 6. A site without other pages works as it does today, with no extra step.
 7. Six tall pages do not exhaust GPU memory: full-size pictures are loaded only for pages near the camera.
@@ -77,7 +75,6 @@ All boundaries in [SPEC.md](SPEC.md) apply. In addition:
 
 - Pages behind a login.
 - Waiting for long loading screens, and recording sites that only move when scrolled. `afterus.30fps.studio` needs both: its video shows its loading screen.
-- Flights across several pages from or to a tall one can still show only background for up to about 1.5 seconds.
 - Crawling the whole site beyond links on the entered page.
 - Showing a click that leads from one page to the next.
 - Title cards, music, vertical format.

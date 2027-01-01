@@ -1,10 +1,10 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { cameraTemplates } from '../../shared/templates/index.ts';
-import { frameCount, shotStartSeconds, viewAt } from '../../shared/timeline/index.ts';
+import { frameCount, viewAt } from '../../shared/timeline/index.ts';
 import type { CapturedPage, Shot } from '../../shared/types.ts';
 import { REACH } from './tile-store.ts';
-import { aimHeights } from './view.ts';
+import { aimHeights, picturesAt } from './view.ts';
 
 const pageOf = (id: string, heightInWidths: number) =>
   ({ id, widthPx: 1000, heightPx: heightInWidths * 1000 }) as CapturedPage;
@@ -12,23 +12,14 @@ const pages = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => pageOf(id, 10));
 const shot = (pageId: string): Shot => ({ id: pageId, templateId: 'top-left', pageId });
 
 describe('aimHeights', () => {
-  it('gives full-size pictures only to the pages the camera can see', () => {
+  it('gives full-size pictures to the one page on screen, or two in a dissolve', () => {
     const shots = [shot('a'), shot('f')];
     const seen = (seconds: number) =>
       aimHeights(pages, shots, seconds).flatMap((height, i) => (height === null ? [] : [i]));
 
-    expect(seen(0)[0]).toBe(0);
-    expect(seen(0).length).toBeLessThanOrEqual(2);
-    expect(seen(shotStartSeconds(shots, pages, 1) + 1)).toContain(5);
-
-    const onTheWay = new Set<number>();
-    for (let frame = 0; frame < 330; frame += 1) {
-      const now = seen(frame / 30);
-      // Never the whole row at once, which is what keeps the memory bounded.
-      expect(now.length, `frame ${frame}`).toBeLessThanOrEqual(3);
-      now.forEach((i) => onTheWay.add(i));
-    }
-    expect([...onTheWay].sort()).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(seen(0)).toEqual([0]);
+    expect(seen(3.6)).toEqual([0, 5]);
+    expect(seen(5)).toEqual([5]);
   });
 
   it('measures each height from the middle of its own page', () => {
@@ -77,4 +68,21 @@ it('no template sees further up or down the page than the pictures are loaded', 
   }
   // Drift adds a little on top.
   expect(furthest).toBeLessThan(REACH - 0.1);
+});
+
+describe('picturesAt', () => {
+  it('is one picture, or during a dissolve the outgoing one and the incoming one', () => {
+    const shots = [shot('a'), shot('b')];
+    expect(picturesAt(pages, shots, 1).map((picture) => picture.pageId)).toEqual(['a']);
+    const both = picturesAt(pages, shots, 3.6);
+    expect(both.map((picture) => picture.pageId)).toEqual(['a', 'b']);
+    expect(both[1]!.opacity).toBeGreaterThan(0.3);
+    expect(both[1]!.opacity).toBeLessThan(0.7);
+  });
+
+  it('rests close to the top of the first page before there are shots', () => {
+    const [picture] = picturesAt(pages, [], 0);
+    expect(picture!.pageId).toBe('a');
+    expect(picture!.view.target[1]).toBeCloseTo(4.8);
+  });
 });

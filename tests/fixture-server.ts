@@ -53,6 +53,8 @@ const generatedPages: Record<string, string> = {
   '/hub/about': `<title>About</title><body style="margin:0;height:2000px;background:#107030">`,
   '/hub/blog': `<title>Blog</title><body style="margin:0;height:2000px;background:#704010">`,
   '/hub/work': `<title>Work</title><body style="margin:0;height:2000px;background:#501060">`,
+  '/short': `<title>Short</title><body style="margin:0;height:900px;background:#1040d0">
+    <div style="height:300px;margin:0 120px;position:relative;top:300px;background:#e0a010"></div>`,
   '/black': plainPage('#000'),
   '/pricing': `<title>Pricing</title><body style="margin:0;height:3000px;background:#1040d0">`,
   '/white': plainPage('#fff'),

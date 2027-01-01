@@ -2,14 +2,15 @@ import { advance, createRoot, flushSync, type RootStore } from '@react-three/fib
 import { createRef } from 'react';
 import { PerspectiveCamera, type Group, type WebGLRenderer } from 'three';
 import { VIDEO_HEIGHT_PX, VIDEO_WIDTH_PX } from '../../shared/config.ts';
-import { placePages, VERTICAL_FOV_DEGREES } from '../../shared/timeline/index.ts';
+import { VERTICAL_FOV_DEGREES } from '../../shared/timeline/index.ts';
 import type { CapturedPage, Shot } from '../../shared/types.ts';
 import type { Background } from './background.ts';
+import { createDissolveLayer } from './dissolve-layer.ts';
 import type { PageModel } from './page-model.ts';
 import type { RegionStore } from './region-store.ts';
 import { SceneContent } from './scene-content.tsx';
 import type { TileStore } from './tile-store.ts';
-import { aimHeights, applyView } from './view.ts';
+import { aimHeights, applyView, picturesAt, type Picture } from './view.ts';
 
 /** How far ahead of playback tiles are loaded. */
 const LOOKAHEAD_SECONDS = 1;
@@ -25,7 +26,7 @@ export interface ShowcaseRig {
   renderer: WebGLRenderer;
   /** The pages loaded so far. */
   show(next: readonly ShownPage[]): void;
-  /** Every page of the video, which decides where each stands, and the shots that film them. */
+  /** Every page of the video, and the shots that film them. */
   setSequence(pages: readonly CapturedPage[], shots: readonly Shot[]): void;
   setBackground(background: Background): void;
   renderAt(seconds: number): void;
@@ -79,6 +80,7 @@ export function createShowcaseRig(
   let pages = initialPages;
   let shots = initialShots;
   let background: Background = 'dark';
+  const dissolve = createDissolveLayer();
   let lastSeconds = 0;
   let disposed = false;
   let store: RootStore | null = null;
@@ -105,8 +107,8 @@ export function createShowcaseRig(
       inSight(seconds).flatMap((page) => {
         want(page);
         const { tiles, regions, height, nextHeight } = page;
-        // The lookahead's tiles too: pulled back in mid-flight the camera can see them, and a
-        // picture that may or may not have arrived would make two exports differ.
+        // The lookahead's tiles too: they redraw on arrival, and a picture that may or may not
+        // have arrived would make two exports differ.
         const heights = [height, nextHeight].filter((y) => y !== null);
         return [...heights.map((y) => tiles.ready(y)), regions.ready(seconds, height)];
       }),
@@ -120,23 +122,34 @@ export function createShowcaseRig(
       want(page);
       page.regions.show(seconds, page.height);
     }
-    const state = store.getState();
+    const [under, over] = picturesAt(pages, shots, seconds);
+    // The incoming page is drawn first and kept, then laid over the outgoing one.
+    if (over) {
+      dissolve.show(null);
+      draw(over, seconds);
+      dissolve.keep(store.getState().gl);
+    }
+    dissolve.show(over?.opacity ?? null);
+    draw(under!, seconds);
+  }
+
+  function draw({ pageId, view }: Picture, seconds: number): void {
+    const state = store!.getState();
     const camera = state.camera;
     const pivot = pivotRef.current;
     const content = contentRef.current;
     if (shown.length > 0 && pivot && content && camera instanceof PerspectiveCamera) {
-      applyView({ camera, pivot, content }, pages, shots, seconds);
+      for (const group of content.children) group.visible = group.name === pageId;
+      applyView({ camera, pivot, content }, view, seconds);
     }
     advance(seconds, false, state);
   }
 
   function commit(): void {
-    const places = placePages(pages);
     const placed = shown.flatMap(({ model, regions }) => {
-      const place = places[pages.findIndex(({ id }) => id === model.page.id)];
-      if (!place) return [];
+      if (!pages.some(({ id }) => id === model.page.id)) return [];
       model.setBackground(background);
-      return [{ model, regions, position: [place.x, place.y, 0] as [number, number, number] }];
+      return [{ model, regions }];
     });
     // Committed synchronously so the meshes exist before the next renderAt.
     flushSync(() => {
@@ -144,6 +157,7 @@ export function createShowcaseRig(
         <SceneContent
           pages={placed}
           background={background}
+          dissolveMesh={dissolve.mesh}
           pivotRef={pivotRef}
           contentRef={contentRef}
         />,
@@ -182,6 +196,7 @@ export function createShowcaseRig(
     dispose() {
       disposed = true;
       root.unmount();
+      dissolve.dispose();
       canvas.remove();
     },
   };

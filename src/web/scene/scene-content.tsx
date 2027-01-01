@@ -18,20 +18,27 @@ const backdropMaterials: Record<'dark' | 'white' | 'colour', ShaderMaterial> = {
   colour: backdropMaterial('colour'),
 };
 
-export interface PlacedPage {
+/** Every page stands in the same place; the rig shows one at a time, found by its id. */
+export interface ScenePageContent {
   model: PageModel;
   regions: RegionStore;
-  position: [number, number, number];
 }
 
 interface SceneContentProps {
-  pages: readonly PlacedPage[];
+  pages: readonly ScenePageContent[];
   background: Background;
+  dissolveMesh: Mesh;
   pivotRef: Ref<Group>;
   contentRef: Ref<Group>;
 }
 
-export function SceneContent({ pages, background, pivotRef, contentRef }: SceneContentProps) {
+export function SceneContent({
+  pages,
+  background,
+  dissolveMesh,
+  pivotRef,
+  contentRef,
+}: SceneContentProps) {
   if (isColour(background)) paintBackdrop(backdropMaterials.colour, background);
   return (
     <>
@@ -41,10 +48,11 @@ export function SceneContent({ pages, background, pivotRef, contentRef }: SceneC
         renderOrder={-1}
         frustumCulled={false}
       />
+      <primitive object={dissolveMesh} />
       <group ref={pivotRef}>
         <group ref={contentRef}>
-          {pages.map(({ model, regions, position }) => (
-            <group key={model.page.id} position={position}>
+          {pages.map(({ model, regions }) => (
+            <group key={model.page.id} name={model.page.id}>
               <mesh {...model.shadow} />
               <mesh geometry={model.edge.geometry} material={model.edge.material} />
               {model.tiles.map((tile, i) => (
