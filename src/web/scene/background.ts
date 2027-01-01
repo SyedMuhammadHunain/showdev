@@ -67,13 +67,17 @@ export function backdropShades(colour: Colour): { low: Rgb; high: Rgb } {
 
 export function countColours(colours: readonly Rgb[]): ColourCount[] {
   const counts = new Map<number, ColourCount>();
-  for (const colour of colours) {
-    const key = (colour[0] << 16) | (colour[1] << 8) | colour[2];
-    const counted = counts.get(key);
-    if (counted) counted.count += 1;
-    else counts.set(key, { colour, count: 1 });
-  }
+  for (const colour of colours) addColour(counts, colour);
   return [...counts.values()];
+}
+
+/** `drop` bits are ignored in each channel, so that near-equal colours count as one. */
+export function addColour(counts: Map<number, ColourCount>, colour: Rgb, drop = 0): void {
+  const [r, g, b] = colour;
+  const key = ((r >> drop) << 16) | ((g >> drop) << 8) | (b >> drop);
+  const counted = counts.get(key);
+  if (counted) counted.count += 1;
+  else counts.set(key, { colour, count: 1 });
 }
 
 /** The share of the page edge that has a contrast of 3:1 against every part of a colour. */

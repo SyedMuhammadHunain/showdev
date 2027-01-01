@@ -1,5 +1,5 @@
 import type { CapturedPage } from '../../shared/types.ts';
-import type { Rgb } from './background.ts';
+import type { ColourCount, Rgb } from './background.ts';
 import { buildPageModel, type PageModel } from './page-model.ts';
 import { RegionStore } from './region-store.ts';
 import type { ShowcaseRig, ShownPage } from './showcase-rig.tsx';
@@ -12,6 +12,7 @@ export interface LoadedPage {
   /** Set once `ready` has resolved. */
   shown?: ShownPage;
   edgeColours: readonly Rgb[];
+  pageColours: ReadonlyMap<number, ColourCount>;
   dispose(): void;
 }
 
@@ -22,6 +23,7 @@ export function loadPage(page: CapturedPage, rig: ShowcaseRig): LoadedPage {
   let isDisposed = false;
   const loaded: LoadedPage = {
     edgeColours: tiles.edgeColours,
+    pageColours: tiles.pageColours,
     ready: tiles.loadOverviews().then(() => {
       model = buildPageModel(page, tiles.materials);
       if (isDisposed) model.dispose();

@@ -15,7 +15,31 @@ const plainPage = (colour: string) =>
   `<title>Plain</title><body style="margin:0;height:3000px;background:${colour}">
     <div style="position:absolute;inset:200px 300px auto;height:1200px;background:#c86432"></div>`;
 
+/** A small made-up website in one theme: a button in its accent, cards and text. */
+const themedPage = (paper: string, ink: string, accent: string) =>
+  `<title>Harbour Notes</title><body style="margin:0;background:${paper};color:${ink};font:28px sans-serif">
+    <nav style="display:flex;justify-content:space-between;padding:32px 120px">
+      <b>Harbour Notes</b><span>Journal &nbsp; Boats &nbsp; About</span></nav>
+    <main style="padding:80px 120px">
+      <h1 style="font-size:96px;margin:0 0 32px;max-width:900px">Every boat that came and went</h1>
+      <p style="max-width:700px">A logbook of the small harbour, written down one evening at a time.</p>
+      <a style="display:inline-block;margin-top:32px;padding:28px 72px;border-radius:12px;background:${accent};color:${paper}">Read the log</a>
+      <div style="display:flex;gap:40px;margin-top:120px">
+        ${['Tides', 'Weather', 'Arrivals']
+          .map(
+            (name) => `<section style="flex:1;height:420px;padding:40px;border-top:16px solid ${accent};border-radius:16px;box-shadow:0 0 0 2px ${ink}22">
+              <h2 style="color:${accent}">${name}</h2><p>What the morning brought in.</p></section>`,
+          )
+          .join('')}
+      </div>
+      <div style="height:480px;margin-top:120px;border-radius:24px;background:${accent}"></div>
+    </main>`;
+
 const generatedPages: Record<string, string> = {
+  '/theme-blue': themedPage('#ffffff', '#111827', '#2563eb'),
+  '/theme-orange': themedPage('#fffaf5', '#1c1917', '#ea580c'),
+  '/theme-grey': themedPage('#f4f4f5', '#18181b', '#71717a'),
+  '/theme-night': themedPage('#0b1020', '#e5e7eb', '#f97316'),
   '/tall': `<title>Tall</title><body style="margin:0;background:#00f">
     <div style="height:19800px"></div><footer style="height:200px;background:#0f0">Footer</footer>`,
   // A small website: /hub links to five pages, one of which is broken, and to things to leave out.

@@ -8,6 +8,7 @@ export function BackgroundPicker() {
   const isCustom = useShowcase((state) => state.isCustom);
   const customColour = useShowcase((state) => state.customColour);
   const edge = useShowcase((state) => state.edge);
+  const suggestions = useShowcase((state) => state.suggestions);
   // Until the page is shown, its background has not been picked yet.
   const isLocked = useShowcase(
     (state) => state.exportState.status === 'running' || state.handle === null,
@@ -30,6 +31,9 @@ export function BackgroundPicker() {
     <fieldset className="background-picker" disabled={isLocked}>
       <legend>Background</legend>
       <div className="swatches">
+        {suggestions.map(({ name, colour }) =>
+          swatch(name, colour, !isCustom && background === colour, () => setBackground(colour)),
+        )}
         {swatch('White', '#f6f7f8', !isCustom && background === 'white', () =>
           setBackground('white'),
         )}

@@ -1,6 +1,6 @@
 import { MeshBasicMaterial, SRGBColorSpace, Texture, type WebGLRenderer } from 'three';
 import type { CapturedPage } from '../../shared/types.ts';
-import type { Rgb } from './background.ts';
+import { addColour, type ColourCount, type Rgb } from './background.ts';
 
 /**
  * How far above or below the camera's aim point, in page widths, a tile can still be on screen.
@@ -8,6 +8,8 @@ import type { Rgb } from './background.ts';
  */
 export const REACH = 1.2;
 const OVERVIEW_SCALE = 0.25;
+/** Enough pixels across to tell what a page is coloured in. */
+const SAMPLE_WIDTH_PX = 144;
 
 /**
  * Screenshot textures. A small copy of every tile is always loaded, so nothing is ever blank; the
@@ -17,6 +19,8 @@ export class TileStore {
   readonly materials: MeshBasicMaterial[];
   /** Colours down the page's left and right edges. Filled by `loadOverviews`. */
   readonly edgeColours: Rgb[] = [];
+  /** What the whole page is coloured in. Filled by `loadOverviews`. */
+  readonly pageColours = new Map<number, ColourCount>();
   private readonly overviews: Texture[] = [];
   private readonly sharp = new Map<number, { texture: Texture | null; loaded: Promise<void> }>();
   private isDisposed = false;
@@ -41,6 +45,7 @@ export class TileStore {
       });
       if (this.isDisposed) return bitmap.close();
       this.edgeColours.push(...edgeColoursOf(bitmap));
+      countPageColours(bitmap, this.pageColours);
       this.overviews[i] = this.upload(bitmap);
       this.materials[i]!.map = this.overviews[i]!;
     }
@@ -114,6 +119,20 @@ function edgeColoursOf(bitmap: ImageBitmap): Rgb[] {
     data[i * 4 + 1]!,
     data[i * 4 + 2]!,
   ]);
+}
+
+/** Samples single pixels: blending them while scaling down would make colours the page lacks. */
+function countPageColours(bitmap: ImageBitmap, counts: Map<number, ColourCount>): void {
+  const width = SAMPLE_WIDTH_PX;
+  const height = Math.max(1, Math.round((bitmap.height * width) / bitmap.width));
+  // Read back often, so kept in memory, where the same picture always gives the same pixels.
+  const pen = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!;
+  pen.imageSmoothingEnabled = false;
+  pen.drawImage(bitmap, 0, 0, width, height);
+  const { data } = pen.getImageData(0, 0, width, height);
+  for (let i = 0; i < data.length; i += 4) {
+    addColour(counts, [data[i]!, data[i + 1]!, data[i + 2]!], 3);
+  }
 }
 
 /** Whether a part of the page could be on screen while the camera aims at `aimHeight`. */

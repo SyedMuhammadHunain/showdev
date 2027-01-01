@@ -23,7 +23,7 @@ Open http://127.0.0.1:5173
 2. When the website links to other pages, a list of them appears. Tick the ones you want and press **Capture**.
 3. For a page that is not linked, use **Add page** with a path such as `/pricing` or a link to any website, up to 6 pages.
 4. Click camera templates to add shots, 4 seconds each. The camera flies smoothly from one shot to the next, across pages too. With several pages, pick the page for new shots above the templates, or change it on each shot.
-5. The background is picked to stand out from the page: white behind dark sites, dark behind light ones. Change it under **Background**.
+5. The background is picked to stand out from the page: white behind dark sites, dark behind light ones. Under **Background** you can take a colour suggested from the website, or any colour of your own.
 6. Press **Play** to preview.
 7. Press **Export MP4** and keep the tab open until it finishes.
 

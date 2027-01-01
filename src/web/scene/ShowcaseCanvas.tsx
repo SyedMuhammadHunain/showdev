@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { CapturedPage, Shot } from '../../shared/types.ts';
-import { pickBackground, type Background, type Rgb } from './background.ts';
+import { pickBackground, type Background, type ColourCount, type Rgb } from './background.ts';
 import type { ShowcaseHandle } from './handle.ts';
 import { loadPage, type LoadedPage } from './loaded-page.ts';
 import { createShowcaseRig, type ShowcaseRig, type ShownPage } from './showcase-rig.tsx';
@@ -13,7 +13,11 @@ interface ShowcaseCanvasProps {
    * Called when the pages change, before `onReady`, with the background they stand out from.
    * Returns the one to show.
    */
-  onBackgroundPicked: (background: Background, edgeColours: readonly Rgb[]) => Background;
+  onBackgroundPicked: (
+    background: Background,
+    edgeColours: readonly Rgb[],
+    pageColours: readonly ColourCount[],
+  ) => Background;
   onReady: (handle: ShowcaseHandle | null) => void;
   onError: (message: string) => void;
 }
@@ -84,6 +88,7 @@ export function ShowcaseCanvas({
     async function loadAll(): Promise<void> {
       const shown: ShownPage[] = [];
       const edgeColours = [];
+      const pageColours: ColourCount[] = [];
       // One page at a time: decoding several at once would need gigabytes.
       for (const page of pages) {
         const entry = loaded.get(page.id) ?? loadPage(page, rig!);
@@ -98,10 +103,12 @@ export function ShowcaseCanvas({
         }
         if (cancelled) return;
         edgeColours.push(...entry.edgeColours);
+        pageColours.push(...entry.pageColours.values());
       }
       // Set here too, so the pages are never drawn on the wrong one first.
+      const picked = pickBackground(edgeColours);
       rig!.setBackground(
-        callbacksRef.current.onBackgroundPicked(pickBackground(edgeColours), edgeColours),
+        callbacksRef.current.onBackgroundPicked(picked, edgeColours, pageColours),
       );
       rig!.show(shown);
       callbacksRef.current.onReady({

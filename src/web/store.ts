@@ -6,12 +6,14 @@ import { captureMessage, capturePage, findPages } from './api.ts';
 import { exportVideo } from './export/export-video.ts';
 import {
   countColours,
+  isColour,
   type Background,
   type Colour,
   type ColourCount,
   type Rgb,
 } from './scene/background.ts';
 import type { ShowcaseHandle } from './scene/handle.ts';
+import { suggestColours, type Suggestion } from './scene/suggest-colours.ts';
 
 /**
  * Where Play starts from. Kept outside the store because the playback loop writes it on every
@@ -47,6 +49,8 @@ interface ShowcaseState {
   customColour: Colour;
   /** The colours down the sides of the pages, for judging what stands out from them. */
   edge: ColourCount[];
+  /** Colours from the pages that they stand out from, offered and never applied. */
+  suggestions: Suggestion[];
   isCapturing: boolean;
   /** The running capture is of one more page, not of a new website. */
   isAddingPage: boolean;
@@ -82,7 +86,11 @@ interface ShowcaseState {
   setBackground(background: Background): void;
   setCustomColour(colour: Colour): void;
   /** Takes what was read from the pages, and returns the background to show. */
-  applyPickedBackground(picked: Background, edgeColours: readonly Rgb[]): Background;
+  applyPickedBackground(
+    picked: Background,
+    edgeColours: readonly Rgb[],
+    pageColours?: readonly ColourCount[],
+  ): Background;
   setHandle(handle: ShowcaseHandle | null): void;
   setSceneError(message: string): void;
   play(): void;
@@ -159,6 +167,7 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
       isBackgroundChosen: false,
       isCustom: false,
       edge: [],
+      suggestions: [],
       isCapturing: false,
       handle: null,
       sceneError: null,
@@ -179,6 +188,7 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
     isCustom: false,
     customColour: '#1d3a5f',
     edge: [],
+    suggestions: [],
     isCapturing: false,
     isAddingPage: false,
     addError: null,
@@ -341,10 +351,19 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
       });
     },
 
-    applyPickedBackground(picked, edgeColours) {
-      set({ edge: countColours(edgeColours) });
-      const { isBackgroundChosen, background } = get();
-      if (isBackgroundChosen) return background;
+    applyPickedBackground(picked, edgeColours, pageColours = []) {
+      const edge = countColours(edgeColours);
+      const suggestions = suggestColours(pageColours, edge);
+      set({ edge, suggestions });
+      const { isBackgroundChosen, isCustom, background } = get();
+      if (isBackgroundChosen) {
+        // A suggestion that is no longer offered stays, under the user's own colour.
+        const isOffered = suggestions.some(({ colour }) => colour === background);
+        if (!isCustom && isColour(background) && !isOffered) {
+          set({ isCustom: true, customColour: background });
+        }
+        return background;
+      }
       if (picked !== background) set({ background: picked, exportState: { status: 'idle' } });
       return picked;
     },

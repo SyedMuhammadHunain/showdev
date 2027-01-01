@@ -145,6 +145,34 @@ describe('background', () => {
     state().applyPickedBackground('white', [[0, 0, 0], [0, 0, 0]]);
     expect(state().edge).toEqual([{ colour: [0, 0, 0], count: 2 }]);
   });
+
+  const blueSite = [
+    { colour: [255, 255, 255] as [number, number, number], count: 90 },
+    { colour: [37, 99, 235] as [number, number, number], count: 10 },
+  ];
+  const whiteEdge: [number, number, number][] = [[255, 255, 255]];
+
+  it('offers colours from the pages without applying one', () => {
+    state().applyPickedBackground('dark', whiteEdge, blueSite);
+    expect(state().suggestions.length).toBeGreaterThan(0);
+    expect(state().background).toBe('dark');
+  });
+
+  it('keeps a chosen suggestion as the user\'s own colour once the pages no longer give it', () => {
+    state().applyPickedBackground('dark', whiteEdge, blueSite);
+    const { colour } = state().suggestions[0]!;
+    state().setBackground(colour);
+    state().applyPickedBackground('dark', whiteEdge, blueSite);
+    expect(state()).toMatchObject({ background: colour, isCustom: false });
+    state().applyPickedBackground('dark', whiteEdge, [{ colour: [255, 255, 255], count: 1 }]);
+    expect(state()).toMatchObject({ background: colour, isCustom: true, customColour: colour });
+  });
+
+  it('forgets the suggestions of the old website on a new capture', async () => {
+    state().applyPickedBackground('dark', whiteEdge, blueSite);
+    await state().capture('https://b.test/');
+    expect(state().suggestions).toEqual([]);
+  });
 });
 
 describe('a website with several pages', () => {
