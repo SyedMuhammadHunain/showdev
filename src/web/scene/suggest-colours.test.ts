@@ -93,3 +93,29 @@ describe('what the suggestions are made from', () => {
     expect(suggestColours([], [])).toEqual([]);
   });
 });
+
+// Mixes where the second accent's tints come close to the first's.
+describe.each([
+  ['magenta, blue and teal', ['#c026d3', '#3b82f6', '#14b8a6'], /magenta$/, /blue$/],
+  ['purple and red', ['#a855f7', '#f43f5e'], /purple$/, /red$/],
+  ['orange and magenta', ['#ea580c', '#c026d3'], /(orange|brown)$/, /magenta$/],
+] as const)('a website in %s', (_, accents, first, second) => {
+  it.each(['#0a0a0c', '#ffffff'])('is offered both main accents on %s', (paper) => {
+    // Earlier accents cover more of the page.
+    const parts = accents.map((code, i): [string, number] => [code, 90 - i * 30]);
+    const offered = names(site(paper, ...parts));
+    const count = (hue: RegExp) => offered.filter((name) => hue.test(name)).length;
+    expect(count(first), offered.join()).toBeGreaterThanOrEqual(2);
+    expect(count(second), offered.join()).toBeGreaterThanOrEqual(1);
+  });
+});
+
+it.each([
+  ['#ec4899', 'pink'],
+  ['#d946ef', 'magenta'],
+  ['#a855f7', 'purple'],
+  ['#7c3aed', 'violet'],
+])('calls the tints of %s %s', (code, hue) => {
+  const ofAccent = names(site('#0a0a0c', [code, 90])).filter((name) => name.endsWith(` ${hue}`));
+  expect(ofAccent.length).toBeGreaterThanOrEqual(3);
+});

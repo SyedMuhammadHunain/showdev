@@ -85,7 +85,9 @@ function hueName(h: number): string {
     [170, 'green'],
     [225, 'teal'],
     [285, 'blue'],
-    [320, 'violet'],
+    [300, 'violet'],
+    [320, 'purple'],
+    [345, 'magenta'],
   ];
   return ends.find(([end]) => h < end)?.[1] ?? 'pink';
 }
@@ -103,10 +105,12 @@ function candidates([first, second]: Hue[]): [string, Colour][] {
     hue ? shades.map((shade) => tinted(hue, shade)) : [];
   return [
     ...of(first, 'Deep', 'Pale', 'Midnight', 'Soft'),
-    ...of(second, 'Deep', 'Pale'),
+    // Pale tints of two hues look alike, so the second accent goes on to stronger ones while
+    // there is still room for it.
+    ...of(second, 'Deep', 'Pale', 'Soft', 'Pastel'),
     ...of(first, 'Rich', 'Pastel'),
     ...neutral.filter(([name]) => ['Slate', 'Taupe', 'Stone'].includes(name)),
-    ...of(second, 'Midnight', 'Soft'),
+    ...of(second, 'Midnight'),
     ...neutral,
   ];
 }
