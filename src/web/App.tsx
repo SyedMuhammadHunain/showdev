@@ -1,7 +1,10 @@
+import { useMemo } from 'react';
+import { videoCards } from '../shared/cards.ts';
 import { MAX_PAGE_HEIGHT_CSS_PX } from '../shared/config.ts';
 import { pageNames } from '../shared/pages.ts';
 import type { CapturedPage } from '../shared/types.ts';
 import { BackgroundPicker } from './panel/BackgroundPicker.tsx';
+import { CardEditor } from './panel/CardEditor.tsx';
 import { LinkForm } from './panel/LinkForm.tsx';
 import { PageList } from './panel/PageList.tsx';
 import { TemplatePicker } from './panel/TemplatePicker.tsx';
@@ -15,6 +18,8 @@ export function App() {
   const pages = useShowcase((state) => state.pages);
   const shots = useShowcase((state) => state.shots);
   const background = useShowcase((state) => state.background);
+  const drafts = useShowcase((state) => state.cards);
+  const cards = useMemo(() => videoCards(drafts, pages[0]), [drafts, pages]);
   const isChoosing = useShowcase((state) => state.found !== null);
   const failedPages = useShowcase((state) => state.failedPages);
   const sceneError = useShowcase((state) => state.sceneError);
@@ -71,6 +76,7 @@ export function App() {
             pages={pages}
             shots={shots}
             background={background}
+            cards={cards}
             onBackgroundPicked={applyPickedBackground}
             onReady={setHandle}
             onError={setSceneError}
@@ -88,6 +94,7 @@ export function App() {
         <LinkForm />
         {!isChoosing && <PageList />}
         <BackgroundPicker />
+        <CardEditor />
         <TemplatePicker />
       </aside>
     </div>

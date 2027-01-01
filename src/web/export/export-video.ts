@@ -1,4 +1,5 @@
 import { VIDEO_FPS, VIDEO_HEIGHT_PX, VIDEO_WIDTH_PX } from '../../shared/config.ts';
+import { cardSeconds, type VideoCards } from '../../shared/timeline/cards.ts';
 import { frameCount, type ScenePage } from '../../shared/timeline/index.ts';
 import type {
   ApiErrorBody,
@@ -39,10 +40,11 @@ export async function exportVideo(options: {
   handle: ShowcaseHandle;
   shots: readonly Shot[];
   pages: readonly ScenePage[];
+  cards: VideoCards;
   onProgress: (fraction: number) => void;
 }): Promise<{ downloadUrl: string }> {
-  const { handle, shots, pages, onProgress } = options;
-  const total = frameCount(shots, pages, VIDEO_FPS);
+  const { handle, shots, pages, cards, onProgress } = options;
+  const total = frameCount(shots, pages, VIDEO_FPS) + cardSeconds(cards) * VIDEO_FPS;
   const startBody: StartExportRequest = {
     widthPx: VIDEO_WIDTH_PX,
     heightPx: VIDEO_HEIGHT_PX,

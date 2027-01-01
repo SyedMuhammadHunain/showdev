@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { videoCards } from '../shared/cards.ts';
+import { cardAt } from '../shared/timeline/cards.ts';
 import type { CapturedPage } from '../shared/types.ts';
 import { capturePage, findPages } from './api.ts';
-import { useShowcase } from './store.ts';
+import { playhead, useShowcase } from './store.ts';
 
 vi.mock('./api.ts', () => ({
   capturePage: vi.fn(),
@@ -186,5 +188,60 @@ describe('a website with several pages', () => {
     expect(state().captureError).toBe('Down.');
     expect(state().found).not.toBeNull();
     expect(state().pages.map((page) => page.sourceUrl)).toEqual(['https://a.test/']);
+  });
+});
+
+describe('cards', () => {
+  const shown = () => videoCards(state().cards, state().pages[0]);
+
+  beforeEach(() => {
+    state().addShot('orbit');
+  });
+
+  it('are off, then filled from the first page when switched on', () => {
+    expect(shown().opening).toBeNull();
+    state().setCard('opening', { isOn: true });
+    expect(shown().opening).toEqual({ title: 'https://a.test/', line: '' });
+  });
+
+  it('shows the edited card in the paused preview and drops a finished export', () => {
+    useShowcase.setState({ exportState: { status: 'done', downloadUrl: '/x' }, isPlaying: true });
+    playhead.seconds = 3;
+    state().setCard('opening', { isOn: true });
+    expect(state().exportState).toEqual({ status: 'idle' });
+    expect(state().isPlaying).toBe(false);
+    expect(playhead.seconds).toBe(0);
+    expect(cardAt(state().previewSeconds, shown())).toMatchObject({ textOpacity: 1 });
+  });
+
+  it('shows the shot, not the card, after shots change', () => {
+    state().setCard('opening', { isOn: true });
+    state().addShot('orbit');
+    expect(cardAt(state().previewSeconds, shown())).toBeNull();
+    state().removeShot(state().shots[1]!.id);
+    expect(cardAt(state().previewSeconds, shown())).toBeNull();
+  });
+
+  it('keeps typed text when pages change, and fills it again for a new website', async () => {
+    state().setCard('opening', { isOn: true, line: 'Ada Quill' });
+    state().setCard('opening', { title: 'My new site' });
+    await state().addPage('/pricing');
+    state().removePage('page-1');
+    expect(shown().opening).toEqual({ title: 'My new site', line: 'Ada Quill' });
+    await state().capture('https://b.test/');
+    expect(shown().opening).toEqual({ title: 'https://b.test/', line: '' });
+  });
+
+  it('follows the first page while nothing was typed', async () => {
+    state().setCard('opening', { isOn: true });
+    await state().addPage('/pricing');
+    state().removePage('page-1');
+    expect(shown().opening!.title).toBe('https://a.test/pricing');
+  });
+
+  it('cannot be edited during an export', () => {
+    useShowcase.setState({ exportState: { status: 'running', percent: 0 } });
+    state().setCard('opening', { isOn: true });
+    expect(shown().opening).toBeNull();
   });
 });

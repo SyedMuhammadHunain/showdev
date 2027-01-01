@@ -1,6 +1,8 @@
 import { useRef } from 'react';
+import { videoCards } from '../../shared/cards.ts';
 import { pageNames } from '../../shared/pages.ts';
 import { findTemplate } from '../../shared/templates/index.ts';
+import { videoSeconds } from '../../shared/timeline/cards.ts';
 import { totalSeconds } from '../../shared/timeline/index.ts';
 import { useShowcase } from '../store.ts';
 
@@ -11,6 +13,10 @@ export function ShotList() {
   const isPlaying = useShowcase((state) => state.isPlaying);
   const hasHandle = useShowcase((state) => state.handle !== null);
   const isLocked = useShowcase((state) => state.exportState.status === 'running');
+  const drafts = useShowcase((state) => state.cards);
+  // Without shots there is no video, whatever the cards say.
+  const total =
+    shots.length > 0 ? videoSeconds(totalSeconds(shots, pages), videoCards(drafts, pages[0])) : 0;
   const { play, pause, removeShot, setShotPage } = useShowcase.getState();
   const names = pageNames(pages);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -35,7 +41,7 @@ export function ShotList() {
         <h2 id="sequence-heading" ref={headingRef} tabIndex={-1}>
           Shots
         </h2>
-        <p className="muted total">Total {Number(totalSeconds(shots, pages).toFixed(1))}s</p>
+        <p className="muted total">Total {Number(total.toFixed(1))}s</p>
       </div>
 
       {shots.length === 0 ? (
