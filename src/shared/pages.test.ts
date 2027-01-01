@@ -22,12 +22,18 @@ describe('pageNames', () => {
     ).toEqual(['Home', 'Pricing']);
   });
 
-  it('adds the address where titles are the same', () => {
+  // The address leads, as a narrow list cuts off the end.
+  it('starts with the path where titles are the same', () => {
     const pages = [
       page('Acme', 'https://a.test/'),
       page('Acme', 'https://a.test/pricing'),
       page('Blog', 'https://a.test/blog'),
     ];
-    expect(pageNames(pages)).toEqual(['Acme (a.test/)', 'Acme (a.test/pricing)', 'Blog']);
+    expect(pageNames(pages)).toEqual(['/ (Acme)', '/pricing (Acme)', 'Blog']);
+  });
+
+  it('starts with the host too where the same titles are on several websites', () => {
+    const pages = [page('Home', 'https://a.test/'), page('Home', 'https://b.test/')];
+    expect(pageNames(pages)).toEqual(['a.test/ (Home)', 'b.test/ (Home)']);
   });
 });

@@ -11,11 +11,16 @@ export function pageLink(input: string, siteUrl: string): string {
   return text.startsWith('/') && !text.startsWith('//') ? new URL(text, siteUrl).href : text;
 }
 
-/** One name per page: its title, with the address added where two titles are the same. */
+/**
+ * One name per page: its title. Where titles are the same the address comes first, as that is
+ * what tells the pages apart when a narrow list cuts the name short.
+ */
 export function pageNames(pages: readonly Pick<CapturedPage, 'title' | 'sourceUrl'>[]): string[] {
   return pages.map(({ title, sourceUrl }) => {
-    if (pages.filter((page) => page.title === title).length === 1) return title;
+    const alike = pages.filter((page) => page.title === title);
+    if (alike.length === 1) return title;
     const { host, pathname } = new URL(sourceUrl);
-    return `${title} (${host}${pathname})`;
+    const isOneSite = alike.every((page) => new URL(page.sourceUrl).host === host);
+    return `${isOneSite ? '' : host}${pathname} (${title})`;
   });
 }
