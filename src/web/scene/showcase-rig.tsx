@@ -104,8 +104,11 @@ export function createShowcaseRig(
     await Promise.all(
       inSight(seconds).flatMap((page) => {
         want(page);
-        const { tiles, regions, height } = page;
-        return [height === null ? null : tiles.ready(height), regions.ready(seconds, height)];
+        const { tiles, regions, height, nextHeight } = page;
+        // The lookahead's tiles too: pulled back in mid-flight the camera can see them, and a
+        // picture that may or may not have arrived would make two exports differ.
+        const heights = [height, nextHeight].filter((y) => y !== null);
+        return [...heights.map((y) => tiles.ready(y)), regions.ready(seconds, height)];
       }),
     );
   }

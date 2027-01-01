@@ -144,6 +144,40 @@ describe('camera movement', () => {
   });
 });
 
+describe('flights between a tall page and a short one', () => {
+  /** Pages by their height at the 1440px capture width, as pairs that once flew through nothing. */
+  const pairs = [
+    [15_000, 1_500],
+    [29_650, 1_800],
+    [30_000, 900],
+    [9_123, 5_000],
+  ] as const;
+
+  it.each(pairs)('%i and %i px: a page stays in sight, smoothly, both ways', (tall, short) => {
+    const pages = [pageOf(tall / 1440, 'p0'), pageOf(short / 1440, 'p1')];
+    let longestEmpty = 0;
+    for (const first of cameraTemplates) {
+      for (const second of cameraTemplates) {
+        for (const [from, to] of [['p0', 'p1'], ['p1', 'p0']] as const) {
+          const shots = [shot(first.id, from), shot(second.id, to)];
+          const arrival = shotStartSeconds(shots, pages, 1);
+          const frames = (arrival - first.durationSeconds) * 30;
+          expect(frames).toBeCloseTo(Math.round(frames));
+          expect(frames).toBeGreaterThanOrEqual(30 - 0.001);
+          expect(frames).toBeLessThanOrEqual(75 + 0.001);
+
+          const cameras = framesOf(shots, pages);
+          expectSmooth(cameras);
+          const inFlight = cameras.slice(first.durationSeconds * 30, Math.round(arrival * 30));
+          const empty = inFlight.filter((camera) => shareOfPages(camera, pages) < 0.1).length;
+          longestEmpty = Math.max(longestEmpty, empty / 30);
+        }
+      }
+    }
+    expect(longestEmpty, 'seconds of almost only background').toBeLessThanOrEqual(0.25);
+  });
+});
+
 function cameraAt(sequence: Shot[], pages: ScenePage[], seconds: number) {
   const view = viewAt(sequence, pages, seconds)!;
   const camera = new PerspectiveCamera(35, 16 / 9);
@@ -154,8 +188,9 @@ function cameraAt(sequence: Shot[], pages: ScenePage[], seconds: number) {
   return { view, camera, position: new Vector3(...view.position) };
 }
 
-/** Fraction of a grid of screen points that land on the page. */
-function pageShareOfFrame({ camera }: ReturnType<typeof cameraAt>, height: number): number {
+/** Fraction of a grid of screen points that land on a page. */
+function shareOfPages({ camera }: ReturnType<typeof cameraAt>, pages: ScenePage[]): number {
+  const places = placePages(pages);
   let hits = 0;
   const steps = 16;
   for (let i = 0; i < steps; i += 1) {
@@ -166,8 +201,16 @@ function pageShareOfFrame({ camera }: ReturnType<typeof cameraAt>, height: numbe
       const distance = -camera.position.z / ray.z;
       if (distance <= 0) continue;
       const point = ray.multiplyScalar(distance).add(camera.position);
-      if (Math.abs(point.x) <= 0.5 && Math.abs(point.y) <= height / 2) hits += 1;
+      const isOnPage = pages.some(
+        (page, k) =>
+          Math.abs(point.x - places[k]!.x) <= 0.5 &&
+          Math.abs(point.y - places[k]!.y) <= page.heightPx / page.widthPx / 2,
+      );
+      if (isOnPage) hits += 1;
     }
   }
   return hits / steps ** 2;
 }
+
+const pageShareOfFrame = (camera: ReturnType<typeof cameraAt>, height: number) =>
+  shareOfPages(camera, [pageOf(height)]);

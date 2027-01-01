@@ -1,6 +1,7 @@
 import { VIDEO_FPS } from '../config.ts';
 import { findTemplate } from '../templates/index.ts';
 import type { CameraTemplate, Shot } from '../types.ts';
+import { depthBelow, detourAt } from './detour.ts';
 import {
   clamp,
   mapAim,
@@ -43,6 +44,8 @@ function templateOf(shot: Shot): CameraTemplate {
 /** Shots joined by transitions, in playing order. */
 function segmentsOf(shots: readonly Shot[], pages: readonly ScenePage[]): Segment[] {
   const places = placePages(pages);
+  const bottoms = pages.map((page, i) => places[i]!.y - page.heightPx / page.widthPx / 2);
+  let previousPage = 0;
   const segments: Segment[] = [];
   let startSeconds = 0;
   const append = (segment: Omit<Segment, 'startSeconds'>) => {
@@ -56,14 +59,20 @@ function segmentsOf(shots: readonly Shot[], pages: readonly ScenePage[]): Segmen
     if (index < 0) throw new Error(`Unknown page: ${shot.pageId}`);
     const aimAt = shotAim(template, pages[index]!, places[index]!);
     const previous = segments.at(-1);
-    if (previous) append({ shotIndex, isTransition: true, ...transition(previous, aimAt) });
+    if (previous) {
+      // The lowest height every page from here to there still reaches.
+      const crossed = bottoms.slice(Math.min(previousPage, index), Math.max(previousPage, index) + 1);
+      const flight = transition(previous, aimAt, Math.max(...crossed));
+      append({ shotIndex, isTransition: true, ...flight });
+    }
+    previousPage = index;
     append({ shotIndex, isTransition: false, durationSeconds, aimAt });
   });
   return segments;
 }
 
 /** Leaves the previous shot, and joins the next, at the speed the camera has there. */
-function transition(previous: Segment, next: (seconds: number) => Aim) {
+function transition(previous: Segment, next: (seconds: number) => Aim, crossingBottom: number) {
   const step = 1e-4;
   const end = previous.durationSeconds;
   const from = previous.aimAt(end);
@@ -73,8 +82,11 @@ function transition(previous: Segment, next: (seconds: number) => Aim) {
 
   const travel = Math.hypot(to.x - from.x, to.y - from.y);
   const share = clamp((travel - NEAR_TRAVEL) / (FAR_TRAVEL - NEAR_TRAVEL), 0, 1);
+  const depths: [number, number] = [depthBelow(from, crossingBottom), depthBelow(to, crossingBottom)];
+  // A detour needs all the time there is.
+  const length = Math.max(share, ...depths);
   const wanted =
-    MIN_TRANSITION_SECONDS + (MAX_TRANSITION_SECONDS - MIN_TRANSITION_SECONDS) * share;
+    MIN_TRANSITION_SECONDS + (MAX_TRANSITION_SECONDS - MIN_TRANSITION_SECONDS) * length;
   // Whole frames, so that shots start exactly on one.
   const durationSeconds = Math.round(wanted * VIDEO_FPS) / VIDEO_FPS;
 
@@ -85,6 +97,7 @@ function transition(previous: Segment, next: (seconds: number) => Aim) {
       const joining = ((afterStart[key] - to[key]) / step) * durationSeconds;
       // Cubic Hermite curve.
       return (
+        detourAt(key, t, from, to, depths) +
         from[key] * (2 * t ** 3 - 3 * t ** 2 + 1) +
         leaving * (t ** 3 - 2 * t ** 2 + t) +
         to[key] * (3 * t ** 2 - 2 * t ** 3) +
