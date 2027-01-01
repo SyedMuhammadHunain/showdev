@@ -1,8 +1,6 @@
 import { create } from 'zustand';
-import { NEW_CARDS, videoCards, type CardDraft, type CardDrafts } from '../shared/cards.ts';
 import { MAX_PAGES, pageLink, TICKED_PAGES } from '../shared/pages.ts';
-import { cardStillSeconds, restingSeconds, type CardKind } from '../shared/timeline/cards.ts';
-import { shotStartSeconds, totalSeconds } from '../shared/timeline/index.ts';
+import { shotStartSeconds } from '../shared/timeline/index.ts';
 import type { CapturedPage, PageChoice, Shot } from '../shared/types.ts';
 import { captureMessage, capturePage, findPages } from './api.ts';
 import { exportVideo } from './export/export-video.ts';
@@ -38,7 +36,6 @@ interface ShowcaseState {
   background: Background;
   /** A background the user picked stays when pages are added or removed. */
   isBackgroundChosen: boolean;
-  cards: CardDrafts;
   isCapturing: boolean;
   /** The running capture is of one more page, not of a new website. */
   isAddingPage: boolean;
@@ -74,8 +71,6 @@ interface ShowcaseState {
   setBackground(background: Background): void;
   /** Takes the background picked from the pages, and returns the one to show. */
   applyPickedBackground(picked: Background): Background;
-  /** Also stops playback, to show the card. */
-  setCard(kind: CardKind, change: Partial<CardDraft>): void;
   setHandle(handle: ShowcaseHandle | null): void;
   setSceneError(message: string): void;
   play(): void;
@@ -90,12 +85,6 @@ const PROGRESS_INTERVAL_MS = 500;
 const isExporting = (state: ShowcaseState) => state.exportState.status === 'running';
 
 export const useShowcase = create<ShowcaseState>()((set, get) => {
-  /** Where the paused preview rests to show a shot, clear of the cards. */
-  function shotSeconds(shots: readonly Shot[], pages: readonly CapturedPage[], index: number) {
-    const start = shotStartSeconds(shots, pages, index);
-    return restingSeconds(start, videoCards(get().cards, pages[0]));
-  }
-
   /** While paused, shows the start of one shot and makes the next Play run the whole sequence. */
   function editShots(shots: Shot[], shownIndex: number): void {
     const { pages } = get();
@@ -105,7 +94,7 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
     set({
       shots,
       isPlaying,
-      previewSeconds: shotSeconds(shots, pages, shownIndex),
+      previewSeconds: shotStartSeconds(shots, pages, shownIndex),
       activeShotId: isPlaying ? get().activeShotId : null,
       exportState: { status: 'idle' },
     });
@@ -148,19 +137,11 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
       return;
     }
     playhead.seconds = 0;
-    const { opening, closing } = get().cards;
-    // The cards stay on or off, and fill themselves in again from the new website.
-    const cards = {
-      opening: { ...NEW_CARDS.opening, isOn: opening.isOn },
-      closing: { ...NEW_CARDS.closing, isOn: closing.isOn },
-    };
-    const shots = get().shots.map((shot) => ({ ...shot, pageId: first.id }));
     set({
       pages,
       siteUrl,
-      cards,
       shotPageId: first.id,
-      shots,
+      shots: get().shots.map((shot) => ({ ...shot, pageId: first.id })),
       found: null,
       failedPages: failures.map(({ name, message }) => `${name}: ${message}`),
       isBackgroundChosen: false,
@@ -169,7 +150,7 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
       sceneError: null,
       isPlaying: false,
       activeShotId: null,
-      previewSeconds: restingSeconds(0, videoCards(cards, first)),
+      previewSeconds: 0,
       exportState: { status: 'idle' },
     });
   }
@@ -181,7 +162,6 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
     shotPageId: null,
     background: 'dark',
     isBackgroundChosen: false,
-    cards: NEW_CARDS,
     isCapturing: false,
     isAddingPage: false,
     addError: null,
@@ -286,7 +266,7 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
         sceneError: null,
         isPlaying: false,
         activeShotId: null,
-        previewSeconds: restingSeconds(0, videoCards(get().cards, pages[0])),
+        previewSeconds: 0,
         exportState: { status: 'idle' },
       });
     },
@@ -334,23 +314,6 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
       return picked;
     },
 
-    setCard(kind, change) {
-      if (isExporting(get())) return;
-      const { pages, shots } = get();
-      const cards = { ...get().cards, [kind]: { ...get().cards[kind], ...change } };
-      const shown = videoCards(cards, pages[0]);
-      playhead.seconds = 0;
-      set({
-        cards,
-        isPlaying: false,
-        activeShotId: null,
-        previewSeconds: shown[kind]
-          ? cardStillSeconds(kind, totalSeconds(shots, pages), shown)
-          : restingSeconds(0, shown),
-        exportState: { status: 'idle' },
-      });
-    },
-
     setHandle: (handle) => set({ handle, ...(handle ? {} : { isPlaying: false }) }),
     setSceneError: (sceneError) => set({ sceneError, isPlaying: false, activeShotId: null }),
 
@@ -372,7 +335,7 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
     setActiveShot: (activeShotId) => set({ activeShotId }),
 
     async startExport() {
-      const { handle, shots, pages, cards, isCapturing } = get();
+      const { handle, shots, pages, isCapturing } = get();
       if (!handle || shots.length === 0 || isCapturing || isExporting(get())) return;
       get().pause();
       set({ exportState: { status: 'running', percent: 0 } });
@@ -381,7 +344,6 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
           handle,
           shots,
           pages,
-          cards: videoCards(cards, pages[0]),
           onProgress: (fraction) =>
             set({ exportState: { status: 'running', percent: Math.floor(fraction * 100) } }),
         });

@@ -26,18 +26,11 @@ export interface PlacedPage {
 interface SceneContentProps {
   pages: readonly PlacedPage[];
   background: Background;
-  cardMesh: Mesh;
   pivotRef: Ref<Group>;
   contentRef: Ref<Group>;
 }
 
-export function SceneContent({
-  pages,
-  background,
-  cardMesh,
-  pivotRef,
-  contentRef,
-}: SceneContentProps) {
+export function SceneContent({ pages, background, pivotRef, contentRef }: SceneContentProps) {
   return (
     <>
       <mesh
@@ -46,7 +39,6 @@ export function SceneContent({
         renderOrder={-1}
         frustumCulled={false}
       />
-      <primitive object={cardMesh} />
       <group ref={pivotRef}>
         <group ref={contentRef}>
           {pages.map(({ model, regions, position }) => (

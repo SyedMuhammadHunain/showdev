@@ -6,13 +6,13 @@ Status: approved
 
 The video should look made for the website it shows, never show an empty background between two pages, and be easy to make for someone who opens the tool for the first time.
 
-Three parts, each useful by itself. Build order: L1, L2, L3. Work starts after [SPEC-title-cards.md](SPEC-title-cards.md) is finished, because L1 and L3 change what it adds.
+Three parts, each useful by itself. Build order: L1, L2, L3. The cards of [SPEC-title-cards.md](SPEC-title-cards.md) were removed before this work started.
 
 ## Current Behavior
 
 - The background is White or Dark, whatever the website looks like.
 - The camera flies from page to page. Between them the background shows, and between pages far apart it can be all there is for up to about 1.5 seconds.
-- The side panel shows every control at once, and the cards add more.
+- The side panel shows every control at once.
 
 ## New Behavior
 
@@ -36,7 +36,6 @@ Three parts, each useful by itself. Build order: L1, L2, L3. Work starts after [
 **In the video**
 
 - A colour gets the same soft light and shading as White and Dark, without banding. Shadow and page edge suit how bright it is.
-- Card text is dark or light, whichever is easier to read: at least 7:1 on suggestions, White and Dark, and at least 4.5:1 on any custom colour.
 
 ### L2. Pages dissolve into each other
 
@@ -49,8 +48,8 @@ Three parts, each useful by itself. Build order: L1, L2, L3. Work starts after [
 
 ### L3. A tidy panel
 
-- The controls are grouped in the order of the work: **Pages**, **Shots**, **Look** (background and cards) and **Export**.
-- One group is open at a time. A closed group shows its state in a few words, such as "3 pages" or "White, 2 cards".
+- The controls are grouped in the order of the work: **Pages**, **Shots**, **Look** (background) and **Export**.
+- One group is open at a time. A closed group shows its state in a few words, such as "3 pages" or "White".
 - After a capture, **Shots** opens by itself. Nothing else opens or closes without the user.
 - Before the first capture only the link field is shown.
 - Preview, Play and the shot list stay visible whichever group is open.
@@ -65,7 +64,7 @@ Three parts, each useful by itself. Build order: L1, L2, L3. Work starts after [
 3. The website's own colours are the same on every background.
 4. In a two-page MP4 of a very tall and a very short page, every frame of the change shows a page, and no two neighbouring frames jump.
 5. Outside the page edges, the background does not change during a dissolve.
-6. Videos with one page, White or Dark and no cards have the same frames as before this change.
+6. Videos with one page, White or Dark have the same frames as before this change.
 7. Two full-size pages during a dissolve, with six pages loaded, need no more GPU memory than today's peak of about 1.2 GB.
 8. From a pasted link, a video can be made with one group open at a time and using only the keyboard.
 9. Two exports of the same sequence have matching frames. It is checked with `hunain.me` in the user's own Chrome, and nothing is black.

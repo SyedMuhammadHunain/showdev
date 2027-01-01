@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import type { VideoCards } from '../../shared/timeline/cards.ts';
 import type { CapturedPage, Shot } from '../../shared/types.ts';
 import { pickBackground, type Background } from './background.ts';
 import type { ShowcaseHandle } from './handle.ts';
@@ -10,7 +9,6 @@ interface ShowcaseCanvasProps {
   pages: readonly CapturedPage[];
   shots: readonly Shot[];
   background: Background;
-  cards: VideoCards;
   /**
    * Called when the pages change, before `onReady`, with the background they stand out from.
    * Returns the one to show.
@@ -24,7 +22,6 @@ export function ShowcaseCanvas({
   pages,
   shots,
   background,
-  cards,
   onBackgroundPicked,
   onReady,
   onError,
@@ -36,7 +33,6 @@ export function ShowcaseCanvas({
   // Held in refs so that new callback identities never restart loading.
   const callbacksRef = useRef({ onBackgroundPicked, onReady, onError });
   const sequenceRef = useRef({ pages, shots });
-  const cardsRef = useRef(cards);
 
   useLayoutEffect(() => {
     callbacksRef.current = { onBackgroundPicked, onReady, onError };
@@ -47,17 +43,12 @@ export function ShowcaseCanvas({
     rigRef.current?.setSequence(pages, shots);
   }, [pages, shots]);
 
-  useLayoutEffect(() => {
-    cardsRef.current = cards;
-    rigRef.current?.setCards(cards);
-  }, [cards]);
-
   // Must stay above the page effect: effects run in order and that one needs the rig.
   useEffect(() => {
     const loaded = loadedRef.current;
     try {
       const { pages, shots } = sequenceRef.current;
-      rigRef.current = createShowcaseRig(hostRef.current!, pages, shots, cardsRef.current);
+      rigRef.current = createShowcaseRig(hostRef.current!, pages, shots);
     } catch (error) {
       callbacksRef.current.onError(error instanceof Error ? error.message : String(error));
     }

@@ -245,60 +245,6 @@ input:disabled {
   opacity: 0.5;
 }
 
-/* Cards */
-
-.cards {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
-.cards legend {
-  padding: 0 0 0.35rem;
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
-.card-fields {
-  display: grid;
-  gap: 0.35rem;
-}
-
-.card-switch {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.card-switch input {
-  margin: 0;
-  accent-color: var(--accent);
-}
-
-.card-field {
-  display: grid;
-  gap: 0.15rem;
-  font-size: 0.87rem;
-}
-
-.card-field input {
-  font: inherit;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--control-line);
-  border-radius: 6px;
-  padding: 0.35rem 0.6rem;
-  min-width: 0;
-}
-
-.cards:disabled label {
-  opacity: 0.5;
-}
-
 /* Editor */
 
 .editor {

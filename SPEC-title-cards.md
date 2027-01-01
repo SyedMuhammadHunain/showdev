@@ -1,6 +1,8 @@
 # Spec Delta: Opening and Closing Cards
 
-Status: implemented
+Status: removed
+
+The user saw the exported video and disliked the white card at its start and end, so the whole feature was taken out. The rest of this document is history.
 
 ## Objective
 

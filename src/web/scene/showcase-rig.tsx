@@ -2,11 +2,9 @@ import { advance, createRoot, flushSync, type RootStore } from '@react-three/fib
 import { createRef } from 'react';
 import { PerspectiveCamera, type Group, type WebGLRenderer } from 'three';
 import { VIDEO_HEIGHT_PX, VIDEO_WIDTH_PX } from '../../shared/config.ts';
-import { cardAt, sequenceSecondsAt, type VideoCards } from '../../shared/timeline/cards.ts';
-import { placePages, totalSeconds, VERTICAL_FOV_DEGREES } from '../../shared/timeline/index.ts';
+import { placePages, VERTICAL_FOV_DEGREES } from '../../shared/timeline/index.ts';
 import type { CapturedPage, Shot } from '../../shared/types.ts';
 import type { Background } from './background.ts';
-import { createCardLayer } from './card-layer.ts';
 import type { PageModel } from './page-model.ts';
 import type { RegionStore } from './region-store.ts';
 import { SceneContent } from './scene-content.tsx';
@@ -30,8 +28,6 @@ export interface ShowcaseRig {
   /** Every page of the video, which decides where each stands, and the shots that film them. */
   setSequence(pages: readonly CapturedPage[], shots: readonly Shot[]): void;
   setBackground(background: Background): void;
-  setCards(cards: VideoCards): void;
-  /** Times are of the video, cards included. */
   renderAt(seconds: number): void;
   prepare(seconds: number): Promise<void>;
   /** Draws the last requested time again, e.g. after a texture arrived. */
@@ -48,7 +44,6 @@ export function createShowcaseRig(
   host: HTMLElement,
   initialPages: readonly CapturedPage[],
   initialShots: readonly Shot[],
-  initialCards: VideoCards,
 ): ShowcaseRig {
   const canvas = document.createElement('canvas');
   const root = createRoot(canvas);
@@ -84,8 +79,6 @@ export function createShowcaseRig(
   let pages = initialPages;
   let shots = initialShots;
   let background: Background = 'dark';
-  let cards = initialCards;
-  const cardLayer = createCardLayer();
   let lastSeconds = 0;
   let disposed = false;
   let store: RootStore | null = null;
@@ -104,20 +97,10 @@ export function createShowcaseRig(
     tiles.want([height, nextHeight].filter((y) => y !== null));
   }
 
-  /** The card and where the shots are at a time of the video. */
-  function timeAt(videoSeconds: number) {
-    const shotsSeconds = totalSeconds(shots, pages);
-    return {
-      seconds: sequenceSecondsAt(videoSeconds, shotsSeconds, cards),
-      card: cardAt(videoSeconds, shotsSeconds, cards),
-    };
-  }
-
-  async function prepare(videoSeconds: number): Promise<void> {
+  async function prepare(seconds: number): Promise<void> {
     if (shown.length === 0) return;
     // Each arriving picture redraws. At the old time, that would drop the ones loaded for this time.
-    lastSeconds = videoSeconds;
-    const { seconds } = timeAt(videoSeconds);
+    lastSeconds = seconds;
     await Promise.all(
       inSight(seconds).flatMap((page) => {
         want(page);
@@ -130,10 +113,9 @@ export function createShowcaseRig(
     );
   }
 
-  function renderAt(videoSeconds: number): void {
+  function renderAt(seconds: number): void {
     if (disposed || !store) return;
-    lastSeconds = videoSeconds;
-    const { seconds, card } = timeAt(videoSeconds);
+    lastSeconds = seconds;
     for (const page of inSight(seconds)) {
       want(page);
       page.regions.show(seconds, page.height);
@@ -145,8 +127,7 @@ export function createShowcaseRig(
     if (shown.length > 0 && pivot && content && camera instanceof PerspectiveCamera) {
       applyView({ camera, pivot, content }, pages, shots, seconds);
     }
-    cardLayer.show(card, card && cards[card.kind], background);
-    advance(videoSeconds, false, state);
+    advance(seconds, false, state);
   }
 
   function commit(): void {
@@ -163,7 +144,6 @@ export function createShowcaseRig(
         <SceneContent
           pages={placed}
           background={background}
-          cardMesh={cardLayer.mesh}
           pivotRef={pivotRef}
           contentRef={contentRef}
         />,
@@ -196,17 +176,12 @@ export function createShowcaseRig(
       background = next;
       commit();
     },
-    setCards(next) {
-      cards = next;
-      renderAt(lastSeconds);
-    },
     renderAt,
     prepare,
     redraw: () => renderAt(lastSeconds),
     dispose() {
       disposed = true;
       root.unmount();
-      cardLayer.dispose();
       canvas.remove();
     },
   };

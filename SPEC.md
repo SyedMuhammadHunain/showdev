@@ -182,7 +182,7 @@ export function poseAt(template: CameraTemplate, seconds: number): CameraPose {
 - **Mobile apps:** cannot be opened from a link. Uploading screenshots is a possible first step.
 - **Pages behind a login:** needs a safe way to handle the user's session.
 - **Cookie banner removal:** banners may appear in V1 screenshots.
-- **Music, voiceover and text captions:** V1 video is silent. Opening and closing cards exist, see `SPEC-title-cards.md`.
+- **Music, voiceover and text captions:** V1 video is silent. Opening and closing cards were tried and removed, see `SPEC-title-cards.md`.
 - **Saved projects:** V1 keeps the sequence only while the app is open.
 - **Desktop installer and hosted version:** V1 needs Node.js and FFmpeg.
 - **AI features:** excluded by choice.
