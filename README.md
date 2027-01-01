@@ -24,8 +24,9 @@ Open http://127.0.0.1:5173
 3. For a page that is not linked, use **Add page** with a path such as `/pricing` or a link to any website, up to 6 pages.
 4. Click camera templates to add shots, 4 seconds each. The camera flies smoothly from one shot to the next, across pages too. With several pages, pick the page for new shots above the templates, or change it on each shot.
 5. The background is picked to stand out from the page: white behind dark sites, dark behind light ones. Change it under **Background**.
-6. Press **Play** to preview.
-7. Press **Export MP4** and keep the tab open until it finishes.
+6. Under **Cards**, switch on an opening card (2 seconds) or a closing card (3 seconds) with your name and link. They fill themselves in from the website, and you can change the text.
+7. Press **Play** to preview.
+8. Press **Export MP4** and keep the tab open until it finishes.
 
 Without the dev server: `pnpm build && pnpm start`, then open http://127.0.0.1:4317
 

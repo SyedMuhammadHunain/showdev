@@ -1,6 +1,6 @@
 # Spec Delta: Opening and Closing Cards
 
-Status: approved
+Status: implemented
 
 ## Objective
 
