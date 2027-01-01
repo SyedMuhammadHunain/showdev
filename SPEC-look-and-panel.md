@@ -1,6 +1,6 @@
 # Spec Delta: Website Colours, Page Dissolves and a Tidy Panel
 
-Status: approved
+Status: implemented
 
 ## Objective
 

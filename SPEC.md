@@ -33,7 +33,7 @@ A free, open-source tool that turns a website link into a cinematic 3D showcase 
 **R3. Sequence**
 - The user can add, remove, reorder and duplicate shots.
 - Each shot has a page, a template and a duration from 2 to 10 seconds (default 4).
-- Total length is the shots plus the flights between them (1 to 2.5 seconds each). Shots join smoothly, see `SPEC-living-camera.md`.
+- Total length is the shots, plus the camera flights between shots on the same page (1 to 2.5 seconds each), minus 0.8 seconds for each dissolve to another page. See `SPEC-living-camera.md` and `SPEC-look-and-panel.md`.
 
 **R4. Preview**
 - Plays one shot or the full sequence, with play, pause and scrubbing.
@@ -47,7 +47,7 @@ A free, open-source tool that turns a website link into a cinematic 3D showcase 
 
 **R6. Look**
 - The page floats with a subtle drift, rounded corners and a soft shadow.
-- The user picks from 6 background presets. White and Dark exist so far, see `SPEC-background.md`.
+- The background is White, Dark, a colour suggested from the website, or any colour of the user's own. See `SPEC-background.md` and `SPEC-look-and-panel.md`.
 
 ## Tech Stack
 
