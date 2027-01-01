@@ -104,16 +104,20 @@ export function createShowcaseRig(
     tiles.want([height, nextHeight].filter((y) => y !== null));
   }
 
-  /** Where the shots are at a time of the video. */
-  function inShots(videoSeconds: number) {
-    return sequenceSecondsAt(videoSeconds, totalSeconds(shots, pages), cards);
+  /** The card and where the shots are at a time of the video. */
+  function timeAt(videoSeconds: number) {
+    const shotsSeconds = totalSeconds(shots, pages);
+    return {
+      seconds: sequenceSecondsAt(videoSeconds, shotsSeconds, cards),
+      card: cardAt(videoSeconds, shotsSeconds, cards),
+    };
   }
 
   async function prepare(videoSeconds: number): Promise<void> {
     if (shown.length === 0) return;
     // Each arriving picture redraws. At the old time, that would drop the ones loaded for this time.
     lastSeconds = videoSeconds;
-    const seconds = inShots(videoSeconds);
+    const { seconds } = timeAt(videoSeconds);
     await Promise.all(
       inSight(seconds).flatMap((page) => {
         want(page);
@@ -129,7 +133,7 @@ export function createShowcaseRig(
   function renderAt(videoSeconds: number): void {
     if (disposed || !store) return;
     lastSeconds = videoSeconds;
-    const seconds = inShots(videoSeconds);
+    const { seconds, card } = timeAt(videoSeconds);
     for (const page of inSight(seconds)) {
       want(page);
       page.regions.show(seconds, page.height);
@@ -141,7 +145,6 @@ export function createShowcaseRig(
     if (shown.length > 0 && pivot && content && camera instanceof PerspectiveCamera) {
       applyView({ camera, pivot, content }, pages, shots, seconds);
     }
-    const card = cardAt(videoSeconds, cards);
     cardLayer.show(card, card && cards[card.kind], background);
     advance(videoSeconds, false, state);
   }

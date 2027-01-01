@@ -211,15 +211,15 @@ describe('cards', () => {
     expect(state().exportState).toEqual({ status: 'idle' });
     expect(state().isPlaying).toBe(false);
     expect(playhead.seconds).toBe(0);
-    expect(cardAt(state().previewSeconds, shown())).toMatchObject({ textOpacity: 1 });
+    expect(cardAt(state().previewSeconds, 4, shown())).toMatchObject({ textOpacity: 1 });
   });
 
   it('shows the shot, not the card, after shots change', () => {
     state().setCard('opening', { isOn: true });
     state().addShot('orbit');
-    expect(cardAt(state().previewSeconds, shown())).toBeNull();
+    expect(cardAt(state().previewSeconds, 9, shown())).toBeNull();
     state().removeShot(state().shots[1]!.id);
-    expect(cardAt(state().previewSeconds, shown())).toBeNull();
+    expect(cardAt(state().previewSeconds, 4, shown())).toBeNull();
   });
 
   it('keeps typed text when pages change, and fills it again for a new website', async () => {
@@ -237,6 +237,28 @@ describe('cards', () => {
     await state().addPage('/pricing');
     state().removePage('page-1');
     expect(shown().opening!.title).toBe('https://a.test/pricing');
+  });
+
+  it('fills the closing card with the address, and shows it finished', () => {
+    state().setCard('closing', { isOn: true });
+    expect(shown().closing).toEqual({ title: 'https://a.test/', line: 'a.test' });
+    expect(cardAt(state().previewSeconds, 4, shown())).toMatchObject({
+      kind: 'closing',
+      opacity: 1,
+      textOpacity: 1,
+    });
+    state().addShot('orbit');
+    expect(cardAt(state().previewSeconds, 9, shown())).toBeNull();
+  });
+
+  it('keeps the typed link when pages change, and fills it again for a new website', async () => {
+    state().setCard('closing', { isOn: true, line: 'harbour.example' });
+    await state().addPage('/pricing');
+    state().removePage('page-1');
+    expect(shown().closing!.line).toBe('harbour.example');
+    await state().capture('https://b.test/');
+    expect(shown().closing!.line).toBe('b.test');
+    expect(shown().opening).toBeNull();
   });
 
   it('cannot be edited during an export', () => {

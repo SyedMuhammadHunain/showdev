@@ -73,6 +73,7 @@ async function capture(page: Page) {
 }
 
 const opening = (page: Page) => page.getByRole('group', { name: 'Opening card' });
+const closing = (page: Page) => page.getByRole('group', { name: 'Closing card' });
 
 /** The preview canvas, drawn at these times of the video. */
 const draw = (page: Page, times: number[]) =>
@@ -166,4 +167,33 @@ test('a card without a title changes nothing', async ({ page }) => {
   await expect(page.getByText('left out of the video')).toBeVisible();
   await expect(page.getByText('Total 4s')).toBeVisible();
   expect(await draw(page, times)).toEqual(without);
+});
+
+test('both cards make the video five seconds longer, the same in every export', async ({ page }) => {
+  await capture(page);
+  await opening(page).getByRole('checkbox', { name: 'Opening card' }).check();
+  await closing(page).getByRole('checkbox', { name: 'Closing card' }).check();
+  await expect(closing(page).getByLabel('Title')).toHaveValue('Fixture site');
+  await expect(closing(page).getByLabel('Link')).toHaveValue(new URL(site.url).host);
+  await expect(page.getByText('Total 9s')).toBeVisible();
+
+  const video = await exportMp4(page);
+  const frames = framesOf(video);
+  expect(frames).toHaveLength(9 * FPS);
+  const last = frames.at(-1)!;
+  expectWords(last);
+  // Name and link, and they hold still for the last second and a half.
+  expect(darkPixels(last, 0, WIDTH, 0, HEIGHT / 2)).toBeGreaterThan(200);
+  expect(darkPixels(last, 0, WIDTH, HEIGHT / 2, HEIGHT)).toBeGreaterThan(100);
+  expect(difference(frames.at(-45)!, last)).toBeLessThan(0.5);
+  // The closing comes in from the last shot, which ends 6s into the video.
+  expectSmooth(frames, 6 * FPS - 16, 6 * FPS + 12);
+
+  await expect(page.getByRole('link', { name: /Download/ })).toBeVisible();
+  await opening(page).getByLabel('Second line').fill('x');
+  await expect(page.getByRole('link', { name: /Download/ })).toBeHidden();
+  await opening(page).getByLabel('Second line').fill('');
+  const again = framesOf(await exportMp4(page));
+  expect(again).toHaveLength(frames.length);
+  expect(again.every((frame, i) => frame.equals(frames[i]!))).toBe(true);
 });

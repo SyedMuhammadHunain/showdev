@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardText, NEW_CARDS, titleFromPage, videoCards, type CardDraft } from './cards.ts';
+import { addressOf, cardText, NEW_CARDS, titleFromPage, videoCards, type CardDraft } from './cards.ts';
 
 const page = { title: 'Harbour Notes | A journal', sourceUrl: 'https://harbour.example/' };
 const on: CardDraft = { isOn: true, title: null, line: null };
@@ -21,13 +21,36 @@ describe('titleFromPage', () => {
   });
 });
 
+describe('addressOf', () => {
+  it.each([
+    ['https://harbour.example/', 'harbour.example'],
+    ['https://harbour.example/journal/', 'harbour.example/journal'],
+    ['http://localhost:3000/', 'localhost:3000'],
+    ['https://harbour.example/caf%C3%A9?a=1', 'harbour.example/café?a=1'],
+    ['https://harbour.example/100%', 'harbour.example/100%'],
+  ])('shows %s as %s', (url, expected) => {
+    expect(addressOf(url)).toBe(expected);
+  });
+
+  it('cuts at 80 characters', () => {
+    expect(addressOf(`https://${'a'.repeat(100)}.example/`)).toHaveLength(80);
+  });
+});
+
 describe('the cards of a video', () => {
   it('are off to begin with', () => {
-    expect(videoCards(NEW_CARDS, page)).toEqual({ opening: null });
+    expect(videoCards(NEW_CARDS, page)).toEqual({ opening: null, closing: null });
   });
 
   it('fills the opening title from the first page and leaves the second line empty', () => {
     expect(cardText('opening', on, page)).toEqual({ title: 'Harbour Notes', line: '' });
+  });
+
+  it('fills the closing card with the name and the address', () => {
+    expect(cardText('closing', on, page)).toEqual({
+      title: 'Harbour Notes',
+      line: 'harbour.example',
+    });
   });
 
   it('keeps what the user typed, also when that is nothing', () => {
@@ -39,8 +62,10 @@ describe('the cards of a video', () => {
   });
 
   it('leaves out a card whose title is empty', () => {
-    expect(videoCards({ opening: { ...on, title: '  ', line: 'Ada Quill' } }, page)).toEqual({
+    const untitled = { ...on, title: '  ', line: 'Ada Quill' };
+    expect(videoCards({ opening: untitled, closing: untitled }, page)).toEqual({
       opening: null,
+      closing: null,
     });
   });
 });

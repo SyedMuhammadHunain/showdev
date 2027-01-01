@@ -43,7 +43,7 @@ export function usePreview(): void {
         return;
       }
       // No shot is on screen while a card covers it.
-      const isCovered = cardAt(seconds, cards)?.opacity === 1;
+      const isCovered = cardAt(seconds, shotsSeconds, cards)?.opacity === 1;
       const sequenceSeconds = sequenceSecondsAt(seconds, shotsSeconds, cards);
       const shotId = isCovered ? null : (shots[shotIndexAt(shots, pages, sequenceSeconds)]?.id ?? null);
       if (shotId !== activeShotId) setActiveShot(shotId);

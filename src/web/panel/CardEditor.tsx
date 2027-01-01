@@ -4,6 +4,7 @@ import { useShowcase } from '../store.ts';
 
 const cards: { kind: CardKind; name: string; lineLabel: string }[] = [
   { kind: 'opening', name: 'Opening card', lineLabel: 'Second line (optional)' },
+  { kind: 'closing', name: 'Closing card', lineLabel: 'Link (optional)' },
 ];
 
 export function CardEditor() {

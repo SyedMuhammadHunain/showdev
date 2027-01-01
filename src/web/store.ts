@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { NEW_CARDS, videoCards, type CardDraft, type CardDrafts } from '../shared/cards.ts';
 import { MAX_PAGES, pageLink, TICKED_PAGES } from '../shared/pages.ts';
 import { cardStillSeconds, restingSeconds, type CardKind } from '../shared/timeline/cards.ts';
-import { shotStartSeconds } from '../shared/timeline/index.ts';
+import { shotStartSeconds, totalSeconds } from '../shared/timeline/index.ts';
 import type { CapturedPage, PageChoice, Shot } from '../shared/types.ts';
 import { captureMessage, capturePage, findPages } from './api.ts';
 import { exportVideo } from './export/export-video.ts';
@@ -148,9 +148,12 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
       return;
     }
     playhead.seconds = 0;
-    const { opening } = get().cards;
+    const { opening, closing } = get().cards;
     // The cards stay on or off, and fill themselves in again from the new website.
-    const cards = { opening: { ...NEW_CARDS.opening, isOn: opening.isOn } };
+    const cards = {
+      opening: { ...NEW_CARDS.opening, isOn: opening.isOn },
+      closing: { ...NEW_CARDS.closing, isOn: closing.isOn },
+    };
     const shots = get().shots.map((shot) => ({ ...shot, pageId: first.id }));
     set({
       pages,
@@ -333,7 +336,7 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
 
     setCard(kind, change) {
       if (isExporting(get())) return;
-      const { pages } = get();
+      const { pages, shots } = get();
       const cards = { ...get().cards, [kind]: { ...get().cards[kind], ...change } };
       const shown = videoCards(cards, pages[0]);
       playhead.seconds = 0;
@@ -342,7 +345,7 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
         isPlaying: false,
         activeShotId: null,
         previewSeconds: shown[kind]
-          ? cardStillSeconds()
+          ? cardStillSeconds(kind, totalSeconds(shots, pages), shown)
           : restingSeconds(0, shown),
         exportState: { status: 'idle' },
       });

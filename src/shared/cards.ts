@@ -14,7 +14,8 @@ export interface CardDraft {
 
 export type CardDrafts = Record<CardKind, CardDraft>;
 
-export const NEW_CARDS: CardDrafts = { opening: { isOn: false, title: null, line: null } };
+const newCard: CardDraft = { isOn: false, title: null, line: null };
+export const NEW_CARDS: CardDrafts = { opening: newCard, closing: newCard };
 
 type FirstPage = Pick<CapturedPage, 'title' | 'sourceUrl'>;
 
@@ -33,10 +34,22 @@ export function titleFromPage(title: string): string {
   return cut(title.split(/\s[|:-]\s/)[0]!.trim(), TITLE_MAX_LENGTH);
 }
 
-export function cardText(_kind: CardKind, draft: CardDraft, page: FirstPage | undefined): CardText {
+/** The address as people say it: without "https://" and a closing slash. */
+export function addressOf(url: string): string {
+  const bare = url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+  try {
+    return cut(decodeURI(bare), LINE_MAX_LENGTH);
+  } catch {
+    return cut(bare, LINE_MAX_LENGTH);
+  }
+}
+
+export function cardText(kind: CardKind, draft: CardDraft, page: FirstPage | undefined): CardText {
+  // The opening's second line is for the user alone: it could be a name or anything else.
+  const line = kind === 'closing' && page ? addressOf(page.sourceUrl) : '';
   return {
     title: draft.title ?? titleFromPage(page?.title ?? ''),
-    line: draft.line ?? '',
+    line: draft.line ?? line,
   };
 }
 
@@ -45,5 +58,5 @@ export function videoCards(drafts: CardDrafts, page: FirstPage | undefined): Vid
     const text = cardText(kind, drafts[kind], page);
     return drafts[kind].isOn && text.title.trim() !== '' ? text : null;
   };
-  return { opening: inVideo('opening') };
+  return { opening: inVideo('opening'), closing: inVideo('closing') };
 }
