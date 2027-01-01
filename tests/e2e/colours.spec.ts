@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 import { startFixtureSite } from '../fixture-server.ts';
 import { exportMp4 } from './export-mp4.ts';
+import { openGroup } from './panel-steps.ts';
 
 let site: Awaited<ReturnType<typeof startFixtureSite>>;
 test.beforeAll(async () => {
@@ -53,9 +54,11 @@ for (const [kind, code, chosen] of [
 ] as const) {
   test(`a ${kind} colour is the background of the video`, async ({ page }, info) => {
     await capture(page, 'black');
+    await openGroup(page, 'Look');
     await page.getByRole('radio', { name: 'White' }).check();
     const white = await firstFrame(page);
 
+    await openGroup(page, 'Look');
     await page.getByRole('radio', { name: 'Custom' }).check();
     await page.getByLabel('Colour code').fill(code);
     await expect(page.getByLabel('Pick a colour')).toHaveValue(code);
@@ -72,6 +75,7 @@ for (const [kind, code, chosen] of [
 
 test('a colour close to the page is warned about and still used', async ({ page }) => {
   await capture(page, 'black');
+  await openGroup(page, 'Look');
   await page.getByRole('radio', { name: 'Custom' }).check();
   const picker = page.getByLabel('Pick a colour');
   await picker.fill('#ffffff');
@@ -83,6 +87,7 @@ test('a colour close to the page is warned about and still used', async ({ page 
   const frame = await firstFrame(page);
   expectNear(frame.corner, [22, 24, 28]);
 
+  await openGroup(page, 'Look');
   await page.getByRole('radio', { name: 'Dark' }).check();
   await expect(page.getByText(WARNING)).toBeHidden();
 });

@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { startFixtureSite } from '../fixture-server.ts';
 import { exportMp4 } from './export-mp4.ts';
+import { openGroup } from './panel-steps.ts';
 
 let site: Awaited<ReturnType<typeof startFixtureSite>>;
 test.beforeAll(async () => {
@@ -21,11 +22,13 @@ test('link to a two-shot MP4', async ({ page }, info) => {
   await page.getByLabel('Website link').fill(site.url);
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Top-left/ })).toBeVisible({ timeout: 60_000 });
+  await openGroup(page, 'Pages');
   for (const width of [1440, 900]) {
     await page.setViewportSize({ width, height: 900 });
     const button = await page.getByRole('button', { name: 'Capture', exact: true }).boundingBox();
     expect(button!.x + button!.width, `Capture button fits at ${width}px`).toBeLessThanOrEqual(width);
   }
+  await openGroup(page, 'Shots');
   await page.getByRole('button', { name: /^Top-left/ }).click();
   await page.getByRole('button', { name: /^Bottom-right/ }).click();
   await expect(page.locator('.shot select')).toHaveCount(0);

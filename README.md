@@ -21,11 +21,12 @@ Open http://127.0.0.1:5173
 
 1. Paste a link and press **Capture**. `localhost` links work too. A page with animations takes about a minute.
 2. When the website links to other pages, a list of them appears. Tick the ones you want and press **Capture**.
-3. For a page that is not linked, use **Add page** with a path such as `/pricing` or a link to any website, up to 6 pages.
-4. Click camera templates to add shots, 4 seconds each. The camera flies smoothly from one shot to the next, and one page dissolves into another. With several pages, pick the page for new shots above the templates, or change it on each shot.
-5. The background is picked to stand out from the page: white behind dark sites, dark behind light ones. Under **Background** you can take a colour suggested from the website, or any colour of your own.
-6. Press **Play** to preview.
-7. Press **Export MP4** and keep the tab open until it finishes.
+3. The preview is on the left, with the timeline of your shots under it. The panel on the right has four groups, **Pages**, **Shots**, **Look** and **Export**; one is open at a time.
+4. In **Shots**, which opens after a capture, click camera templates to add shots, 4 seconds each. The camera flies smoothly from one shot to the next, and one page dissolves into another.
+5. In **Pages**, use **Add page** with a path such as `/pricing` or a link to any website, up to 6 pages. With several pages, pick the page for new shots in **Shots**, or change it on each shot in the timeline.
+6. In **Look**, the background is picked to stand out from the page: white behind dark sites, dark behind light ones. You can take a colour suggested from the website, or any colour of your own.
+7. Press **Play** to preview.
+8. In **Export**, press **Export MP4** and keep the tab open until it finishes. The video downloads by itself, and **Download MP4** stays there.
 
 Without the dev server: `pnpm build && pnpm start`, then open http://127.0.0.1:4317
 

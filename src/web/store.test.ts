@@ -248,3 +248,34 @@ describe('a website with several pages', () => {
     expect(state().pages.map((page) => page.sourceUrl)).toEqual(['https://a.test/']);
   });
 });
+
+describe('the open group of the panel', () => {
+  it('is Shots after a capture of a website', () => {
+    expect(state().openGroup).toBe('shots');
+  });
+
+  it('is one at a time, and closes on a second press', () => {
+    state().toggleGroup('look');
+    expect(state().openGroup).toBe('look');
+    state().toggleGroup('look');
+    expect(state().openGroup).toBeNull();
+  });
+
+  it('does not change by itself for a new shot, page or background', async () => {
+    state().toggleGroup('look');
+    state().addShot('orbit');
+    await state().addPage('/pricing');
+    state().setBackground('white');
+    state().removePage(state().pages[1]!.id);
+    expect(state().openGroup).toBe('look');
+  });
+
+  it('is Shots again after a capture of another website, not after a failed one', async () => {
+    state().toggleGroup('pages');
+    vi.mocked(capturePage).mockRejectedValueOnce(new Error('No.'));
+    await state().capture('https://b.test/');
+    expect(state().openGroup).toBe('pages');
+    await state().capture('https://c.test/');
+    expect(state().openGroup).toBe('shots');
+  });
+});

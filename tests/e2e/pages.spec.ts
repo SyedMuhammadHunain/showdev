@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { startFixtureSite } from '../fixture-server.ts';
 import { exportMp4 } from './export-mp4.ts';
+import { openGroup } from './panel-steps.ts';
 
 let site: Awaited<ReturnType<typeof startFixtureSite>>;
 test.beforeAll(async () => {
@@ -128,8 +129,10 @@ test('two pages in one video', async ({ page }, info) => {
   await page.getByLabel('Website link').fill(site.url);
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Top-left/ })).toBeEnabled({ timeout: 60_000 });
+  await openGroup(page, 'Look');
   await page.getByRole('radio', { name: 'White' }).check();
 
+  await openGroup(page, 'Pages');
   const add = page.getByRole('button', { name: 'Add page' });
   await page.getByLabel('Add page').fill('/nope');
   await add.click();
@@ -137,9 +140,12 @@ test('two pages in one video', async ({ page }, info) => {
   await page.getByLabel('Add page').fill('/pricing');
   await add.click();
   const picker = page.getByLabel('Page for new shots');
+  await openGroup(page, 'Shots');
   await expect(picker).toBeVisible({ timeout: 60_000 });
   // The user's choice outlives the new page.
+  await openGroup(page, 'Look');
   await expect(page.getByRole('radio', { name: 'White' })).toBeChecked();
+  await openGroup(page, 'Shots');
 
   await picker.selectOption({ label: 'Fixture site' });
   await page.getByRole('button', { name: /^Top-left/ }).click();
@@ -155,8 +161,10 @@ test('two pages in one video', async ({ page }, info) => {
   expect(share(file, 6.5, isBlue)).toBeGreaterThan(0.3);
   expect(share(file, 6.5, isRed)).toBeLessThan(0.05);
 
+  await openGroup(page, 'Pages');
   await page.getByRole('button', { name: 'Remove page Pricing' }).click();
   await expect(page.locator('.shot')).toHaveCount(1);
+  await openGroup(page, 'Shots');
   await expect(picker).toBeHidden();
 });
 

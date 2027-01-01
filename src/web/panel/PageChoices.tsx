@@ -1,9 +1,15 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { MAX_PAGES } from '../../shared/pages.ts';
 import { useShowcase, type FoundPages } from '../store.ts';
 
+interface PageChoicesProps {
+  found: FoundPages;
+  /** Puts the focus somewhere that stays when the list goes. */
+  onClose: () => void;
+}
+
 /** The pages found on the website, for the user to tick before they are captured. */
-export function PageChoices({ found }: { found: FoundPages }) {
+export function PageChoices({ found, onClose }: PageChoicesProps) {
   const [link, setLink] = useState('');
   const isCapturing = useShowcase((state) => state.isCapturing);
   const isLocked = useShowcase(
@@ -11,11 +17,14 @@ export function PageChoices({ found }: { found: FoundPages }) {
   );
   const { toggleChoice, addChoice, cancelChoice, captureChosen } = useShowcase.getState();
   const count = found.choices.filter((choice) => choice.isTicked).length;
+  const addRef = useRef<HTMLInputElement>(null);
 
   function submit(event: FormEvent): void {
     event.preventDefault();
     addChoice(link);
     setLink('');
+    // The emptied field disables its button, which may have had the focus.
+    addRef.current?.focus();
   }
 
   return (
@@ -44,6 +53,7 @@ export function PageChoices({ found }: { found: FoundPages }) {
         <label htmlFor="add-choice">Add page</label>
         <div className="link-row">
           <input
+            ref={addRef}
             id="add-choice"
             type="text"
             spellCheck={false}
@@ -57,16 +67,27 @@ export function PageChoices({ found }: { found: FoundPages }) {
           </button>
         </div>
       </form>
-      <div className="link-row">
+      <div className="choice-actions">
         <button
           type="button"
           className="button primary"
-          onClick={() => void captureChosen()}
+          onClick={() => {
+            onClose();
+            void captureChosen();
+          }}
           disabled={isLocked || count === 0}
         >
           {isCapturing ? 'Capturing...' : `Capture ${count} ${count === 1 ? 'page' : 'pages'}`}
         </button>
-        <button type="button" className="button quiet" onClick={cancelChoice} disabled={isLocked}>
+        <button
+          type="button"
+          className="button quiet"
+          onClick={() => {
+            onClose();
+            cancelChoice();
+          }}
+          disabled={isLocked}
+        >
           Cancel
         </button>
       </div>

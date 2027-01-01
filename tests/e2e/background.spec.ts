@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 import { startFixtureSite } from '../fixture-server.ts';
 import { exportMp4 } from './export-mp4.ts';
+import { openGroup } from './panel-steps.ts';
 
 let site: Awaited<ReturnType<typeof startFixtureSite>>;
 test.beforeAll(async () => {
@@ -53,8 +54,10 @@ async function capture(page: Page, path: string) {
 
 test('switching the background changes the video but not the website', async ({ page }) => {
   await capture(page, 'black');
+  await openGroup(page, 'Look');
   await page.getByRole('radio', { name: 'White' }).check();
   const white = await firstFrame(page);
+  await openGroup(page, 'Look');
   await page.getByRole('radio', { name: 'Dark' }).check();
   // The finished video showed the other background.
   await expect(page.getByRole('link', { name: /Download/ })).toBeHidden();
@@ -69,6 +72,7 @@ test('switching the background changes the video but not the website', async ({ 
 for (const [path, pick] of [['black', 'White'], ['white', 'Dark']] as const) {
   test(`a ${path} website gets the ${pick} background by itself`, async ({ page }) => {
     await capture(page, path);
+    await openGroup(page, 'Look');
     await expect(page.getByRole('radio', { name: pick })).toBeChecked();
     const frame = await firstFrame(page);
     for (const colour of frame.background) {

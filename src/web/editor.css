@@ -1,0 +1,240 @@
+/* The preview is the largest thing on the screen; what surrounds it stays quiet. */
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(20rem, 24vw, 25rem);
+  height: 100dvh;
+}
+
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-sm) var(--space-lg) var(--space-md);
+}
+
+.masthead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-md);
+}
+
+.page-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Capped, so that a long notice never pushes the preview out of sight. */
+.notices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  column-gap: var(--space-lg);
+  flex: none;
+  max-height: 5.5rem;
+  overflow-y: auto;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+.notices:empty {
+  display: none;
+}
+
+.notices p {
+  padding: var(--space-2xs) 0;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+
+/* The stage is as large as fits, whatever is around it. */
+.stage-area {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+
+.stage {
+  width: min(100cqw, 100cqh * 16 / 9);
+  aspect-ratio: 16 / 9;
+  background: var(--color-print);
+  outline: var(--rule-hair) solid var(--color-rule);
+}
+
+/* Timeline */
+
+.sequence {
+  flex: none;
+  min-width: 0;
+}
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding-bottom: var(--space-xs);
+}
+
+.play-button {
+  min-width: 6rem;
+}
+
+.total {
+  margin-left: auto;
+}
+
+.timeline {
+  height: 8.5rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.empty {
+  padding: var(--space-md) 0;
+}
+
+.track {
+  position: relative;
+  height: 100%;
+  overflow: clip;
+}
+
+.shots {
+  position: relative;
+  height: 100%;
+}
+
+.shot {
+  position: absolute;
+  top: var(--space-xs);
+  bottom: var(--space-2xs);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+  padding: var(--space-xs) calc(var(--out) + var(--space-xs)) var(--space-2xs)
+    calc(var(--in) + var(--space-xs));
+  /* Padding is a share of the track, so the block itself must not add to it. */
+  min-width: 0;
+  border-top: 2px solid var(--color-control);
+  background: var(--color-paper-3);
+  box-shadow: inset var(--rule-hair) 0 0 var(--color-paper);
+  font-size: var(--text-sm);
+}
+
+.shot.is-active {
+  border-top: 4px solid var(--color-accent);
+}
+
+/* Where two pages dissolve, the one coming in rises across the one leaving. */
+.dissolve {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    var(--color-control) 50%,
+    var(--color-rule) calc(50% + 1px)
+  );
+}
+
+.shot > :not(.dissolve) {
+  position: relative;
+  min-width: 0;
+}
+
+.shot-head {
+  display: flex;
+  gap: var(--space-xs);
+  white-space: nowrap;
+}
+
+.shot-number {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.shot-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.shot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+}
+
+.shot-row p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shot .button {
+  min-height: 32px;
+  padding: 0 var(--space-2xs);
+}
+
+.shot select {
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--space-2xs);
+}
+
+.shot :focus-visible {
+  outline-offset: -2px;
+}
+
+/* As wide as the track and moved by a share of itself; only its left edge is drawn. */
+.playhead {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.playhead::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  width: 2px;
+  background: var(--color-accent);
+}
+
+@media (max-width: 899px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    height: auto;
+  }
+
+  .workspace {
+    padding: var(--space-sm) var(--space-md) var(--space-md);
+  }
+
+  .stage-area {
+    flex: none;
+    container-type: normal;
+  }
+
+  .stage {
+    width: 100%;
+  }
+
+  /* The page scrolls here, so notices may take more of it. */
+  .notices {
+    max-height: 10rem;
+  }
+}

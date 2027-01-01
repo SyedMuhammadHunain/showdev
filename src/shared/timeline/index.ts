@@ -130,6 +130,32 @@ export function shotStartSeconds(shots: readonly Shot[], pages: readonly ScenePa
   return segment ? segment.startSeconds + segment.dissolveSeconds : 0;
 }
 
+/** What of the video belongs to one shot, with the way to it. */
+export interface ShotSpan {
+  startSeconds: number;
+  endSeconds: number;
+  /** The flight from the shot before, on the same page. */
+  moveSeconds: number;
+  /** The overlap with the shot before, on another page. */
+  dissolveSeconds: number;
+}
+
+/** One span for each shot, in playing order. */
+export function shotSpans(shots: readonly Shot[], pages: readonly ScenePage[]): ShotSpan[] {
+  const segments = segmentsOf(shots, pages);
+  return shots.map((_, shotIndex) => {
+    const own = segments.filter((segment) => segment.shotIndex === shotIndex);
+    const [first] = own;
+    const last = own.at(-1)!;
+    return {
+      startSeconds: first!.startSeconds,
+      endSeconds: last.startSeconds + last.durationSeconds,
+      moveSeconds: first!.isTransition ? first!.durationSeconds : 0,
+      dissolveSeconds: first!.dissolveSeconds,
+    };
+  });
+}
+
 /** The shot on screen, or the one being flown or dissolved to. -1 without shots. */
 export function shotIndexAt(shots: readonly Shot[], pages: readonly ScenePage[], seconds: number): number {
   const segments = segmentsOf(shots, pages);

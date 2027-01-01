@@ -27,6 +27,9 @@ export interface FoundPages {
   choices: (PageChoice & { isTicked: boolean })[];
 }
 
+/** The four groups of the side panel, in the order of the work. */
+export type GroupId = 'pages' | 'shots' | 'look' | 'export';
+
 export type ExportState =
   | { status: 'idle' }
   | { status: 'running'; percent: number }
@@ -70,7 +73,10 @@ interface ShowcaseState {
   /** The frame the paused preview shows. Separate from the playhead: see addShot. */
   previewSeconds: number;
   exportState: ExportState;
+  openGroup: GroupId | null;
 
+  /** Opens a group of the panel, closing the others, or closes the open one. */
+  toggleGroup(group: GroupId): void;
   /** Captures the website at `url`, asking first which pages when it has several. */
   capture(url: string): Promise<void>;
   toggleChoice(url: string): void;
@@ -175,6 +181,7 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
       activeShotId: null,
       previewSeconds: 0,
       exportState: { status: 'idle' },
+      openGroup: 'shots',
     });
   }
 
@@ -203,6 +210,9 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
     activeShotId: null,
     previewSeconds: 0,
     exportState: { status: 'idle' },
+    openGroup: null,
+
+    toggleGroup: (group) => set({ openGroup: get().openGroup === group ? null : group }),
 
     async capture(url) {
       if (get().isCapturing || isExporting(get())) return;

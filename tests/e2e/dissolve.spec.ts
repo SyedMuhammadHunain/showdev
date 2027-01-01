@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 import { startFixtureSite } from '../fixture-server.ts';
 import { exportMp4 } from './export-mp4.ts';
+import { openGroup } from './panel-steps.ts';
 
 let site: Awaited<ReturnType<typeof startFixtureSite>>;
 test.beforeAll(async () => {
@@ -79,10 +80,14 @@ test('a very tall page dissolves into a very short one', async ({ page }) => {
   await page.getByLabel('Website link').fill(`${site.url}tall`);
   await page.getByRole('button', { name: 'Capture', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Top-left/ })).toBeEnabled({ timeout: 60_000 });
+  await openGroup(page, 'Look');
   await page.getByRole('radio', { name: 'White' }).check();
+  await openGroup(page, 'Shots');
   await page.getByRole('button', { name: /^Top-left/ }).click();
+  await openGroup(page, 'Pages');
   await page.getByLabel('Add page').fill('/short');
   await page.getByRole('button', { name: 'Add page' }).click();
+  await openGroup(page, 'Shots');
   await expect(page.getByLabel('Page for new shots')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: /^Straight on/ }).click();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();

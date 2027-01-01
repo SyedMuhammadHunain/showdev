@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { MAX_PAGES, pageNames } from '../../shared/pages.ts';
 import { useShowcase } from '../store.ts';
+import { focusGroup } from './Group.tsx';
+import { Progress } from './Progress.tsx';
 
 export function PageList() {
   const [link, setLink] = useState('');
@@ -13,18 +15,28 @@ export function PageList() {
   const { addPage, removePage } = useShowcase.getState();
   const names = pageNames(pages);
   const isFull = pages.length >= MAX_PAGES;
+  const inputRef = useRef<HTMLInputElement>(null);
+  // While the group is closed, its status line says this instead.
+  const isOpen = useShowcase((state) => state.openGroup === 'pages');
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
     if (!link.trim()) return;
+    // The button is disabled while capturing, which would drop the focus.
+    inputRef.current?.focus();
     await addPage(link);
     // Kept after a failure, so that a typing mistake can be fixed.
     if (!useShowcase.getState().addError) setLink('');
   }
 
+  function remove(pageId: string): void {
+    removePage(pageId);
+    // The focused button disappears with its row.
+    focusGroup('pages');
+  }
+
   return (
-    <section aria-labelledby="pages-heading">
-      <h2 id="pages-heading">Pages</h2>
+    <div>
       <ol className="pages">
         {pages.map((page, i) => (
           <li key={page.id}>
@@ -35,7 +47,7 @@ export function PageList() {
               <button
                 type="button"
                 className="button quiet"
-                onClick={() => removePage(page.id)}
+                onClick={() => remove(page.id)}
                 disabled={isLocked}
                 aria-label={`Remove page ${names[i]}`}
               >
@@ -49,6 +61,7 @@ export function PageList() {
         <label htmlFor="add-page">Add page</label>
         <div className="link-row">
           <input
+            ref={inputRef}
             id="add-page"
             type="text"
             spellCheck={false}
@@ -69,11 +82,16 @@ export function PageList() {
           </button>
         </div>
         <p id="add-page-status" className={error ? 'error' : 'muted'} role="status">
-          {isAdding ? 'Capturing the page.' : error}
+          {isOpen && (isAdding ? 'Capturing the page.' : error)}
           {isFull && `${MAX_PAGES} pages is the most for one video.`}
         </p>
-        {isAdding && step && <p className="muted">{step}</p>}
+        {isOpen && isAdding && (
+          <>
+            {step && <p className="muted">{step}</p>}
+            <Progress />
+          </>
+        )}
       </form>
-    </section>
+    </div>
   );
 }

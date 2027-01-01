@@ -19,25 +19,37 @@ export function BackgroundPicker() {
     [isCustom, edge, background],
   );
 
-  const swatch = (name: string, colour: string, isChecked: boolean, choose: () => void) => (
+  /** `paint` is a class for the two plain backgrounds, or a colour. */
+  const swatch = (name: string, paint: string, isChecked: boolean, choose: () => void) => (
     <label key={name} className="swatch">
       <input type="radio" name="background" checked={isChecked} onChange={choose} />
-      <span className="swatch-colour" style={{ background: colour }} />
-      {name}
+      <span
+        className={paint.startsWith('#') ? 'swatch-colour' : `swatch-colour ${paint}`}
+        style={paint.startsWith('#') ? { background: paint } : undefined}
+      />
+      <span className="swatch-name">{name}</span>
     </label>
   );
 
   return (
     <fieldset className="background-picker" disabled={isLocked}>
       <legend>Background</legend>
+      {suggestions.length > 0 && (
+        <>
+          <p className="muted">From this website</p>
+          <div className="swatches">
+            {suggestions.map(({ name, colour }) =>
+              swatch(name, colour, !isCustom && background === colour, () => setBackground(colour)),
+            )}
+          </div>
+          <p className="muted">Plain or your own</p>
+        </>
+      )}
       <div className="swatches">
-        {suggestions.map(({ name, colour }) =>
-          swatch(name, colour, !isCustom && background === colour, () => setBackground(colour)),
-        )}
-        {swatch('White', '#f6f7f8', !isCustom && background === 'white', () =>
+        {swatch('White', 'is-white', !isCustom && background === 'white', () =>
           setBackground('white'),
         )}
-        {swatch('Dark', '#1c2a33', !isCustom && background === 'dark', () => setBackground('dark'))}
+        {swatch('Dark', 'is-dark', !isCustom && background === 'dark', () => setBackground('dark'))}
         {swatch('Custom', customColour, isCustom, () => setCustomColour(customColour))}
       </div>
       {isCustom && <CustomColour colour={customColour} onChange={setCustomColour} />}

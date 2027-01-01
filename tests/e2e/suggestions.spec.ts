@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 import { startFixtureSite } from '../fixture-server.ts';
 import { exportMp4 } from './export-mp4.ts';
+import { openGroup } from './panel-steps.ts';
 
 let site: Awaited<ReturnType<typeof startFixtureSite>>;
 test.beforeAll(async () => {
@@ -66,6 +67,7 @@ for (const [theme, edge, hue] of [
 
     // White or Dark is still what is used at first.
     const picked = edge[0] > 128 ? 'Dark' : 'White';
+    await openGroup(page, 'Look');
     await expect(page.getByRole('radio', { name: picked })).toBeChecked();
 
     const all = page.getByRole('group', { name: 'Background' }).getByRole('radio');
