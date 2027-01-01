@@ -98,7 +98,7 @@ exportRoutes.post('/exports', async (context) => {
       context,
       500,
       'FFMPEG_MISSING',
-      'FFmpeg is needed to create videos but was not found. Install it (macOS: "brew install ffmpeg", Ubuntu: "sudo apt install ffmpeg", Windows: "winget install ffmpeg"), then restart demo-cr.',
+      'FFmpeg is needed to create videos but was not found. Install it (macOS: "brew install ffmpeg", Ubuntu: "sudo apt install ffmpeg", Windows: "winget install Gyan.FFmpeg"), then restart show.dev.',
     );
   }
 });

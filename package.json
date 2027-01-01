@@ -1,7 +1,8 @@
 {
-  "name": "demo-cr",
+  "name": "show-dev",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@9.1.0",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -10,7 +11,7 @@
   "scripts": {
     "dev": "concurrently -k -n server,web \"tsx watch src/server/index.ts\" \"vite\"",
     "build": "pnpm typecheck && vite build",
-    "start": "NODE_ENV=production tsx src/server/index.ts",
+    "start": "tsx src/server/index.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write src",

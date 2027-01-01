@@ -6,7 +6,7 @@ import { CaptureError } from './errors.ts';
  * On Linux, headless Chrome draws in software unless told otherwise, which makes recording a 3D
  * scene several times slower. Without a graphics card these flags would lose WebGL altogether.
  */
-const GPU_ARGS =
+export const GPU_ARGS =
   process.platform === 'linux' && existsSync('/dev/dri/renderD128')
     ? ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist']
     : [];
