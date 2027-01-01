@@ -4,6 +4,7 @@ import type { CameraTemplate, Shot } from '../types.ts';
 import {
   clamp,
   mapAim,
+  placePages,
   shotAim,
   toView,
   type Aim,
@@ -11,7 +12,11 @@ import {
   type PageSize,
 } from './view.ts';
 
+export { placePages, VERTICAL_FOV_DEGREES } from './view.ts';
 export type { CameraView, PageSize } from './view.ts';
+
+/** A page a shot can name. */
+export type ScenePage = PageSize & { id: string };
 
 const MIN_TRANSITION_SECONDS = 1;
 const MAX_TRANSITION_SECONDS = 2.5;
@@ -36,7 +41,8 @@ function templateOf(shot: Shot): CameraTemplate {
 }
 
 /** Shots joined by transitions, in playing order. */
-function segmentsOf(shots: readonly Shot[], page: PageSize): Segment[] {
+function segmentsOf(shots: readonly Shot[], pages: readonly ScenePage[]): Segment[] {
+  const places = placePages(pages);
   const segments: Segment[] = [];
   let startSeconds = 0;
   const append = (segment: Omit<Segment, 'startSeconds'>) => {
@@ -46,7 +52,9 @@ function segmentsOf(shots: readonly Shot[], page: PageSize): Segment[] {
   shots.forEach((shot, shotIndex) => {
     const template = templateOf(shot);
     const { durationSeconds } = template;
-    const aimAt = shotAim(template, page);
+    const index = pages.findIndex((page) => page.id === shot.pageId);
+    if (index < 0) throw new Error(`Unknown page: ${shot.pageId}`);
+    const aimAt = shotAim(template, pages[index]!, places[index]!);
     const previous = segments.at(-1);
     if (previous) append({ shotIndex, isTransition: true, ...transition(previous, aimAt) });
     append({ shotIndex, isTransition: false, durationSeconds, aimAt });
@@ -93,32 +101,32 @@ function segmentAt(segments: readonly Segment[], seconds: number): Segment | und
   );
 }
 
-export function totalSeconds(shots: readonly Shot[], page: PageSize): number {
-  const last = segmentsOf(shots, page).at(-1);
+export function totalSeconds(shots: readonly Shot[], pages: readonly ScenePage[]): number {
+  const last = segmentsOf(shots, pages).at(-1);
   return last ? last.startSeconds + last.durationSeconds : 0;
 }
 
-export function frameCount(shots: readonly Shot[], page: PageSize, fps: number): number {
-  return Math.round(totalSeconds(shots, page) * fps);
+export function frameCount(shots: readonly Shot[], pages: readonly ScenePage[], fps: number): number {
+  return Math.round(totalSeconds(shots, pages) * fps);
 }
 
 /** When the shot itself begins, after the transition into it. */
-export function shotStartSeconds(shots: readonly Shot[], page: PageSize, index: number): number {
-  const segment = segmentsOf(shots, page).find((s) => s.shotIndex === index && !s.isTransition);
+export function shotStartSeconds(shots: readonly Shot[], pages: readonly ScenePage[], index: number): number {
+  const segment = segmentsOf(shots, pages).find((s) => s.shotIndex === index && !s.isTransition);
   return segment?.startSeconds ?? 0;
 }
 
 /** The shot on screen, or the one being flown to. -1 without shots. */
-export function shotIndexAt(shots: readonly Shot[], page: PageSize, seconds: number): number {
-  return segmentAt(segmentsOf(shots, page), seconds)?.shotIndex ?? -1;
+export function shotIndexAt(shots: readonly Shot[], pages: readonly ScenePage[], seconds: number): number {
+  return segmentAt(segmentsOf(shots, pages), seconds)?.shotIndex ?? -1;
 }
 
 /** Camera at `seconds` into the sequence. Pure: same input, same frame. */
 export function viewAt(
   shots: readonly Shot[],
-  page: PageSize,
+  pages: readonly ScenePage[],
   seconds: number,
 ): CameraView | null {
-  const segment = segmentAt(segmentsOf(shots, page), seconds);
+  const segment = segmentAt(segmentsOf(shots, pages), seconds);
   return segment ? toView(segment.aimAt(seconds - segment.startSeconds)) : null;
 }

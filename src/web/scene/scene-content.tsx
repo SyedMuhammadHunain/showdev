@@ -48,21 +48,20 @@ const backdropMaterials: Record<Background, ShaderMaterial> = {
   `),
 };
 
+export interface PlacedPage {
+  model: PageModel;
+  regions: RegionStore;
+  position: [number, number, number];
+}
+
 interface SceneContentProps {
-  model: PageModel | null;
-  regions: RegionStore | null;
+  pages: readonly PlacedPage[];
   background: Background;
   pivotRef: Ref<Group>;
   contentRef: Ref<Group>;
 }
 
-export function SceneContent({
-  model,
-  regions,
-  background,
-  pivotRef,
-  contentRef,
-}: SceneContentProps) {
+export function SceneContent({ pages, background, pivotRef, contentRef }: SceneContentProps) {
   return (
     <>
       <mesh
@@ -73,14 +72,14 @@ export function SceneContent({
       />
       <group ref={pivotRef}>
         <group ref={contentRef}>
-          {model && (
-            <group key={model.page.id}>
+          {pages.map(({ model, regions, position }) => (
+            <group key={model.page.id} position={position}>
               <mesh {...model.shadow} />
               <mesh geometry={model.edge.geometry} material={model.edge.material} />
               {model.tiles.map((tile, i) => (
                 <mesh key={i} geometry={tile.geometry} material={tile.material} />
               ))}
-              {regions?.players.map((player, i) => (
+              {regions.players.map((player, i) => (
                 <mesh
                   key={`region-${i}`}
                   geometry={player.geometry}
@@ -89,7 +88,7 @@ export function SceneContent({
                 />
               ))}
             </group>
-          )}
+          ))}
         </group>
       </group>
     </>

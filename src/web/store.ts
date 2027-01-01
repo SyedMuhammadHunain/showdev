@@ -19,7 +19,8 @@ export type ExportState =
   | { status: 'failed'; message: string };
 
 interface ShowcaseState {
-  page: CapturedPage | null;
+  /** The pages of the video, left to right. Empty before the first capture. */
+  pages: CapturedPage[];
   shots: Shot[];
   background: Background;
   isCapturing: boolean;
@@ -54,21 +55,21 @@ const isExporting = (state: ShowcaseState) => state.exportState.status === 'runn
 export const useShowcase = create<ShowcaseState>()((set, get) => {
   /** While paused, shows the start of one shot and makes the next Play run the whole sequence. */
   function editShots(shots: Shot[], shownIndex: number): void {
-    const { page } = get();
-    if (!page) return;
+    const { pages } = get();
+    if (pages.length === 0) return;
     const isPlaying = get().isPlaying && shots.length > 0;
     if (!isPlaying) playhead.seconds = 0;
     set({
       shots,
       isPlaying,
-      previewSeconds: shotStartSeconds(shots, page, shownIndex),
+      previewSeconds: shotStartSeconds(shots, pages, shownIndex),
       activeShotId: isPlaying ? get().activeShotId : null,
       exportState: { status: 'idle' },
     });
   }
 
   return {
-    page: null,
+    pages: [],
     shots: [],
     background: 'dark',
     isCapturing: false,
@@ -92,7 +93,8 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
         const page = await capturePage(url);
         playhead.seconds = 0;
         set({
-          page,
+          pages: [page],
+          shots: get().shots.map((shot) => ({ ...shot, pageId: page.id })),
           isCapturing: false,
           handle: null,
           sceneError: null,
@@ -110,8 +112,10 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
 
     addShot(templateId) {
       if (isExporting(get())) return;
-      const { shots } = get();
-      editShots([...shots, { id: crypto.randomUUID(), templateId }], shots.length);
+      const { shots, pages } = get();
+      const pageId = pages[0]?.id;
+      if (!pageId) return;
+      editShots([...shots, { id: crypto.randomUUID(), templateId, pageId }], shots.length);
     },
 
     removeShot(shotId) {
@@ -151,15 +155,15 @@ export const useShowcase = create<ShowcaseState>()((set, get) => {
     setActiveShot: (activeShotId) => set({ activeShotId }),
 
     async startExport() {
-      const { handle, shots, page, isCapturing } = get();
-      if (!handle || !page || shots.length === 0 || isCapturing || isExporting(get())) return;
+      const { handle, shots, pages, isCapturing } = get();
+      if (!handle || shots.length === 0 || isCapturing || isExporting(get())) return;
       get().pause();
       set({ exportState: { status: 'running', percent: 0 } });
       try {
         const { downloadUrl } = await exportVideo({
           handle,
           shots,
-          page,
+          pages,
           onProgress: (fraction) =>
             set({ exportState: { status: 'running', percent: Math.floor(fraction * 100) } }),
         });

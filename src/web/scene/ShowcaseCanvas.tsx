@@ -2,23 +2,21 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { CapturedPage, Shot } from '../../shared/types.ts';
 import { pickBackground, type Background } from './background.ts';
 import type { ShowcaseHandle } from './handle.ts';
-import { buildPageModel, type PageModel } from './page-model.ts';
-import { RegionStore } from './region-store.ts';
-import { createShowcaseRig, type ShowcaseRig } from './showcase-rig.tsx';
-import { TileStore } from './tile-store.ts';
+import { loadPage, type LoadedPage } from './loaded-page.ts';
+import { createShowcaseRig, type ShowcaseRig, type ShownPage } from './showcase-rig.tsx';
 
 interface ShowcaseCanvasProps {
-  page: CapturedPage;
+  pages: readonly CapturedPage[];
   shots: readonly Shot[];
   background: Background;
-  /** Called once per page, before `onReady`, with the background it stands out from. */
+  /** Called when the pages change, before `onReady`, with the background they stand out from. */
   onBackgroundPicked: (background: Background) => void;
   onReady: (handle: ShowcaseHandle | null) => void;
   onError: (message: string) => void;
 }
 
 export function ShowcaseCanvas({
-  page,
+  pages,
   shots,
   background,
   onBackgroundPicked,
@@ -27,29 +25,36 @@ export function ShowcaseCanvas({
 }: ShowcaseCanvasProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rigRef = useRef<ShowcaseRig | null>(null);
+  /** Kept between page changes, so that adding a page does not load the others again. */
+  const loadedRef = useRef(new Map<string, LoadedPage>());
   // Held in refs so that new callback identities never restart loading.
   const callbacksRef = useRef({ onBackgroundPicked, onReady, onError });
-  const shotsRef = useRef(shots);
+  const sequenceRef = useRef({ pages, shots });
 
   useLayoutEffect(() => {
     callbacksRef.current = { onBackgroundPicked, onReady, onError };
   });
 
   useLayoutEffect(() => {
-    shotsRef.current = shots;
-    rigRef.current?.setShots(shots);
-  }, [shots]);
+    sequenceRef.current = { pages, shots };
+    rigRef.current?.setSequence(pages, shots);
+  }, [pages, shots]);
 
   // Must stay above the page effect: effects run in order and that one needs the rig.
   useEffect(() => {
+    const loaded = loadedRef.current;
     try {
-      rigRef.current = createShowcaseRig(hostRef.current!, shotsRef.current);
+      const { pages, shots } = sequenceRef.current;
+      rigRef.current = createShowcaseRig(hostRef.current!, pages, shots);
     } catch (error) {
       callbacksRef.current.onError(error instanceof Error ? error.message : String(error));
     }
     return () => {
       rigRef.current?.dispose();
       rigRef.current = null;
+      // Their textures belong to the renderer that has just gone.
+      loaded.forEach((page) => page.dispose());
+      loaded.clear();
     };
   }, []);
 
@@ -60,41 +65,58 @@ export function ShowcaseCanvas({
   useEffect(() => {
     const rig = rigRef.current;
     if (!rig) return;
+    const loaded = loadedRef.current;
     let cancelled = false;
-    let model: PageModel | null = null;
 
-    const tiles = new TileStore(page, rig.renderer, () => rig.redraw());
-    const regions = new RegionStore(page, rig.renderer, () => rig.redraw());
-    tiles
-      .loadOverviews()
-      .then(() => {
+    const removed = [...loaded].filter(([id]) => !pages.some((page) => page.id === id));
+    if (removed.length > 0) {
+      // Taken off screen before their textures are freed.
+      rig.show(pages.flatMap((page) => loaded.get(page.id)?.shown ?? []));
+      for (const [id, page] of removed) {
+        loaded.delete(id);
+        page.dispose();
+      }
+    }
+
+    async function loadAll(): Promise<void> {
+      const shown: ShownPage[] = [];
+      const edgeColours = [];
+      // One page at a time: decoding several at once would need gigabytes.
+      for (const page of pages) {
+        const entry = loaded.get(page.id) ?? loadPage(page, rig!);
+        loaded.set(page.id, entry);
+        try {
+          shown.push(await entry.ready);
+        } catch (error) {
+          // Forgotten, so that the next change of pages tries again.
+          loaded.delete(page.id);
+          entry.dispose();
+          throw error;
+        }
         if (cancelled) return;
-        model = buildPageModel(page, tiles.materials);
-        const picked = pickBackground(tiles.edgeColours);
-        // Set here too, so the page is never drawn on the wrong one first.
-        rig.setBackground(picked);
-        callbacksRef.current.onBackgroundPicked(picked);
-        rig.show({ model, tiles, regions });
-        callbacksRef.current.onReady({
-          canvas: rig.canvas,
-          prepare: rig.prepare,
-          renderAt: rig.renderAt,
-        });
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        callbacksRef.current.onError(error instanceof Error ? error.message : String(error));
+        edgeColours.push(...entry.edgeColours);
+      }
+      const picked = pickBackground(edgeColours);
+      // Set here too, so the pages are never drawn on the wrong one first.
+      rig!.setBackground(picked);
+      callbacksRef.current.onBackgroundPicked(picked);
+      rig!.show(shown);
+      callbacksRef.current.onReady({
+        canvas: rig!.canvas,
+        prepare: rig!.prepare,
+        renderAt: rig!.renderAt,
       });
+    }
+    loadAll().catch((error: unknown) => {
+      if (cancelled) return;
+      callbacksRef.current.onError(error instanceof Error ? error.message : String(error));
+    });
 
     return () => {
       cancelled = true;
       callbacksRef.current.onReady(null);
-      rig.show(null);
-      model?.dispose();
-      tiles.dispose();
-      regions.dispose();
     };
-  }, [page]);
+  }, [pages]);
 
   return <div ref={hostRef} style={{ width: '100%' }} />;
 }

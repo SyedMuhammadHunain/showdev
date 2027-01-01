@@ -27,13 +27,16 @@ export class RegionStore {
     this.players = page.regions.map((region) => new RegionPlayer(page, region, renderer, onChange));
   }
 
-  /** Shows the frames for `seconds` where loaded, and loads what is needed next. */
-  show(seconds: number, aimHeight: number): void {
+  /**
+   * Shows the frames for `seconds` where loaded, and loads what is needed next. A null
+   * `aimHeight` means the page is out of sight.
+   */
+  show(seconds: number, aimHeight: number | null): void {
     for (const player of this.players) player.show(frameAt(seconds), aimHeight);
   }
 
   /** Resolves once `show` with the same arguments will display every frame it needs. */
-  async ready(seconds: number, aimHeight: number): Promise<void> {
+  async ready(seconds: number, aimHeight: number | null): Promise<void> {
     await Promise.all(this.players.map((player) => player.ready(frameAt(seconds), aimHeight)));
   }
 
@@ -83,9 +86,9 @@ class RegionPlayer {
     this.material.visible = false;
   }
 
-  show(frame: number, aimHeight: number): void {
+  show(frame: number, aimHeight: number | null): void {
     if (!this.isNear(aimHeight)) {
-      this.keepOnly(new Set());
+      this.release();
       return;
     }
     const wanted = new Set<number>();
@@ -109,7 +112,7 @@ class RegionPlayer {
     this.renderer.initTexture(this.texture);
   }
 
-  async ready(frame: number, aimHeight: number): Promise<void> {
+  async ready(frame: number, aimHeight: number | null): Promise<void> {
     if (!this.isNear(aimHeight) || this.shownFrame === frame) return;
     this.load(frame);
     await this.frames.get(frame)?.loaded;
@@ -117,13 +120,23 @@ class RegionPlayer {
 
   dispose(): void {
     this.isDisposed = true;
-    this.keepOnly(new Set());
-    this.texture?.dispose();
+    this.release();
     this.material.dispose();
     this.geometry.dispose();
   }
 
-  private isNear(aimHeight: number): boolean {
+  /** Frees the pictures and shows the still page again. Across six pages these add up. */
+  private release(): void {
+    this.keepOnly(new Set());
+    this.texture?.dispose();
+    this.texture = null;
+    this.shownFrame = -1;
+    this.material.map = null;
+    this.material.visible = false;
+  }
+
+  private isNear(aimHeight: number | null): boolean {
+    if (aimHeight === null) return false;
     return isNear(this.page, this.region.topPx, this.region.heightPx, aimHeight);
   }
 

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useShowcase } from '../store.ts';
 
 export function LinkForm() {
-  const [url, setUrl] = useState(() => useShowcase.getState().page?.sourceUrl ?? '');
+  const [url, setUrl] = useState(() => useShowcase.getState().pages[0]?.sourceUrl ?? '');
   const isCapturing = useShowcase((state) => state.isCapturing);
   const error = useShowcase((state) => state.captureError);
   const step = useShowcase((state) => state.captureStep);

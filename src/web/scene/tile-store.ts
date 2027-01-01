@@ -2,8 +2,11 @@ import { MeshBasicMaterial, SRGBColorSpace, Texture, type WebGLRenderer } from '
 import type { CapturedPage } from '../../shared/types.ts';
 import type { Rgb } from './background.ts';
 
-/** How far from the camera's aim point, in page widths, a tile can still be on screen. */
-const REACH = 2;
+/**
+ * How far above or below the camera's aim point, in page widths, a tile can still be on screen.
+ * The templates see just under 1; every extra bit costs memory on each page in sight.
+ */
+export const REACH = 1.2;
 const OVERVIEW_SCALE = 0.25;
 
 /**

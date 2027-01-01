@@ -2,11 +2,23 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { cameraTemplates } from '../templates/index.ts';
 import type { Shot } from '../types.ts';
-import { frameCount, shotIndexAt, shotStartSeconds, totalSeconds, viewAt } from './index.ts';
+import {
+  frameCount,
+  placePages,
+  shotIndexAt,
+  shotStartSeconds,
+  totalSeconds,
+  viewAt,
+  type ScenePage,
+} from './index.ts';
 
-const pageOf = (heightInWidths: number) => ({ widthPx: 1000, heightPx: heightInWidths * 1000 });
-const page = pageOf(4);
-const shot = (templateId: string): Shot => ({ id: templateId, templateId });
+const pageOf = (heightInWidths: number, id = 'p0'): ScenePage => ({
+  id,
+  widthPx: 1000,
+  heightPx: heightInWidths * 1000,
+});
+const page = [pageOf(4)];
+const shot = (templateId: string, pageId = 'p0'): Shot => ({ id: templateId, templateId, pageId });
 const shots = [shot('top-left'), shot('top-right'), shot('orbit')];
 /** Page heights in page widths: from a single screen to the 30,000px capture limit. */
 const heights = [0.625, 1.5, 4, 20.8];
@@ -27,8 +39,8 @@ describe('sequence timing', () => {
 
   it('takes longer, up to 2.5 seconds, to cross a tall page', () => {
     const farApart = [shot('top-left'), shot('bottom-right')];
-    expect(totalSeconds(farApart, pageOf(20.8))).toBe(10.5);
-    const middling = totalSeconds(farApart, pageOf(5));
+    expect(totalSeconds(farApart, [pageOf(20.8)])).toBe(10.5);
+    const middling = totalSeconds(farApart, [pageOf(5)]);
     expect(middling).toBeGreaterThan(9);
     expect(middling).toBeLessThan(10.5);
   });
@@ -47,36 +59,93 @@ describe('camera distance', () => {
   });
 });
 
+describe('several pages', () => {
+  const pages = [pageOf(4, 'p0'), pageOf(1.5, 'p1'), pageOf(8, 'p2')];
+
+  it('stand side by side, apart, with their tops level', () => {
+    const places = placePages(pages);
+    expect(places[0]).toEqual({ x: 0, y: 0 });
+    for (let i = 1; i < pages.length; i += 1) {
+      // Wide enough that the shadows of neighbours do not overlap.
+      expect(places[i]!.x - places[i - 1]!.x).toBeGreaterThanOrEqual(1.32);
+      const top = places[i]!.y + pages[i]!.heightPx / pages[i]!.widthPx / 2;
+      expect(top).toBeCloseTo(2);
+    }
+  });
+
+  it('are each filmed where they stand, as they would be alone', () => {
+    const places = placePages(pages);
+    for (const [i, { id }] of pages.entries()) {
+      for (const seconds of [0, 2, 4]) {
+        const alone = viewAt([shot('top-left', id)], [pages[i]!], seconds)!;
+        const among = viewAt([shot('top-left', id)], pages, seconds)!;
+        expect(among.x).toBeCloseTo(alone.x + places[i]!.x);
+        expect(among.y).toBeCloseTo(alone.y + places[i]!.y);
+      }
+    }
+  });
+
+  it('are flown between without a cut, in 1 to 2.5 seconds', () => {
+    const across = [shot('top-left', 'p0'), shot('top-left', 'p2')];
+    const flight = shotStartSeconds(across, pages, 1) - 4;
+    expect(flight).toBeGreaterThanOrEqual(1);
+    expect(flight).toBeLessThanOrEqual(2.5);
+    expect(shotIndexAt(across, pages, 4 + flight / 2)).toBe(1);
+  });
+
+  it('refuse a shot of a page that is not there', () => {
+    expect(() => totalSeconds([shot('orbit', 'gone')], pages)).toThrow('Unknown page');
+  });
+});
+
 const everyPair = cameraTemplates.flatMap((a) =>
   cameraTemplates.flatMap((b) => heights.map((height) => [a.id, b.id, height] as const)),
 );
 
+/** No jump in place or angle from one frame to the next, transitions included. */
+function expectSmooth(cameras: ReturnType<typeof cameraAt>[]) {
+  for (let i = 2; i < cameras.length; i += 1) {
+    const [p, q, r] = [cameras[i - 2]!, cameras[i - 1]!, cameras[i]!];
+    const jolt = r.position.clone().sub(q.position).sub(q.position.clone().sub(p.position));
+    expect(jolt.length(), `position at frame ${i}`).toBeLessThan(0.025);
+    for (const axis of ['yaw', 'pitch', 'roll'] as const) {
+      const turn = r.view[axis] - q.view[axis] - (q.view[axis] - p.view[axis]);
+      expect(Math.abs(turn), `${axis} at frame ${i}`).toBeLessThan(0.5);
+    }
+  }
+}
+
+const framesOf = (sequence: Shot[], pages: ScenePage[]) =>
+  Array.from({ length: frameCount(sequence, pages, 30) }, (_, i) =>
+    cameraAt(sequence, pages, i / 30),
+  );
+
 describe('camera movement', () => {
   it.each(everyPair)('%s to %s on a page %s widths tall is smooth and stays on the page', (a, b, height) => {
-    const tall = pageOf(height);
-    const pair = [shot(a), shot(b)];
-    const cameras = Array.from({ length: frameCount(pair, tall, 30) }, (_, i) =>
-      cameraAt(pair, tall, i / 30),
-    );
+    const cameras = framesOf([shot(a), shot(b)], [pageOf(height)]);
     expect(cameras.length).toBeGreaterThanOrEqual(270);
-    for (let i = 2; i < cameras.length; i += 1) {
-      const [p, q, r] = [cameras[i - 2]!, cameras[i - 1]!, cameras[i]!];
-      const jolt = r.position.clone().sub(q.position).sub(q.position.clone().sub(p.position));
-      expect(jolt.length(), `position at frame ${i}`).toBeLessThan(0.025);
-      for (const axis of ['yaw', 'pitch', 'roll'] as const) {
-        const turn = r.view[axis] - q.view[axis] - (q.view[axis] - p.view[axis]);
-        expect(Math.abs(turn), `${axis} at frame ${i}`).toBeLessThan(0.5);
-      }
-    }
+    expectSmooth(cameras);
     for (let i = 0; i < cameras.length; i += 6) {
       expect(cameras[i]!.view.distance).toBeLessThanOrEqual(0.76);
       expect(pageShareOfFrame(cameras[i]!, height), `frame ${i}`).toBeGreaterThan(0.4);
     }
   });
+
+  // Six pages is the limit, so the ends of a row of six are the longest flight there is.
+  const row = (first: number, last: number) =>
+    [first, 1.5, 4, 0.625, 8, last].map((height, i) => pageOf(height, `p${i}`));
+
+  it.each(everyPair)('%s to %s is as smooth across six pages (%s widths tall)', (a, b, height) => {
+    for (const pages of [row(height, height), row(height, 0.625), row(0.625, height)]) {
+      expectSmooth(framesOf([shot(a, 'p0'), shot(b, 'p5')], pages));
+      expectSmooth(framesOf([shot(a, 'p5'), shot(b, 'p0')], pages));
+      expectSmooth(framesOf([shot(a, 'p0'), shot(b, 'p1'), shot(a, 'p0')], pages));
+    }
+  });
 });
 
-function cameraAt(sequence: Shot[], tall: typeof page, seconds: number) {
-  const view = viewAt(sequence, tall, seconds)!;
+function cameraAt(sequence: Shot[], pages: ScenePage[], seconds: number) {
+  const view = viewAt(sequence, pages, seconds)!;
   const camera = new PerspectiveCamera(35, 16 / 9);
   camera.position.set(...view.position);
   camera.lookAt(...view.target);

@@ -1,6 +1,8 @@
 import type { CameraPose, CameraTemplate, EasingName } from '../types.ts';
 
-const VERTICAL_FOV_DEGREES = 35;
+export const VERTICAL_FOV_DEGREES = 35;
+/** Between neighbouring pages, in page widths. Wide enough that their shadows do not meet. */
+const PAGE_GAP = 0.35;
 /** Below 1 so that a sliver of background shows past the page's end and the page reads as floating. */
 const EDGE_MARGIN_RATIO = 0.8;
 
@@ -15,6 +17,18 @@ export interface PageSize {
   heightPx: number;
 }
 
+/** Where the middle of a page is, in world units. */
+export interface Place {
+  x: number;
+  y: number;
+}
+
+/** Pages side by side with their tops level. The first is on the origin. */
+export function placePages(pages: readonly PageSize[]): Place[] {
+  const halfHeights = pages.map((page) => page.heightPx / page.widthPx / 2);
+  return halfHeights.map((half, i) => ({ x: i * (1 + PAGE_GAP), y: halfHeights[0]! - half }));
+}
+
 /** Camera state in numbers that can be blended. The aim point is in world units. */
 export interface Aim {
   yaw: number;
@@ -25,7 +39,7 @@ export interface Aim {
   y: number;
 }
 
-/** World space: the page is centred on the origin in XY, faces +Z, and is 1 unit wide. */
+/** World space: pages face +Z, are 1 unit wide and stand where `placePages` puts them. */
 export interface CameraView extends Aim {
   position: [number, number, number];
   target: [number, number, number];
@@ -48,7 +62,7 @@ export function mapAim(fn: (key: keyof Aim) => number): Aim {
   };
 }
 
-function aimOf(pose: CameraPose, distance: number, page: PageSize): Aim {
+function aimOf(pose: CameraPose, distance: number, page: PageSize, place: Place): Aim {
   const pageHeight = page.heightPx / page.widthPx;
   const halfViewHeight = distance * Math.tan(toRadians(VERTICAL_FOV_DEGREES / 2));
   // Zero on pages shorter than the view, which keeps them vertically centred.
@@ -59,8 +73,8 @@ function aimOf(pose: CameraPose, distance: number, page: PageSize): Aim {
     pitch: pose.pitchDegrees,
     roll: pose.rollDegrees,
     distance,
-    x: clamp(pose.focusX, -0.5, 0.5),
-    y: clamp(pageHeight / 2 - depthFromTop, -maxY, maxY),
+    x: place.x + clamp(pose.focusX, -0.5, 0.5),
+    y: place.y + clamp(pageHeight / 2 - depthFromTop, -maxY, maxY),
   };
 }
 
@@ -75,9 +89,13 @@ function ease(easing: EasingName, progress: number): number {
  * Camera aim during one shot. Only the two ends are kept inside the page: every aim between two
  * valid ends is valid too, and limiting each frame would put a kink in the movement.
  */
-export function shotAim(template: CameraTemplate, page: PageSize): (seconds: number) => Aim {
-  const from = aimOf(template.from, DISTANCE.from, page);
-  const to = aimOf(template.to, DISTANCE.to, page);
+export function shotAim(
+  template: CameraTemplate,
+  page: PageSize,
+  place: Place,
+): (seconds: number) => Aim {
+  const from = aimOf(template.from, DISTANCE.from, page, place);
+  const to = aimOf(template.to, DISTANCE.to, page, place);
   return (seconds) => {
     const progress = ease(template.easing, clamp(seconds / template.durationSeconds, 0, 1));
     return mapAim((key) => from[key] + (to[key] - from[key]) * progress);

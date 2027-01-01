@@ -1,5 +1,5 @@
 import { VIDEO_FPS, VIDEO_HEIGHT_PX, VIDEO_WIDTH_PX } from '../../shared/config.ts';
-import { frameCount, type PageSize } from '../../shared/timeline/index.ts';
+import { frameCount, type ScenePage } from '../../shared/timeline/index.ts';
 import type {
   ApiErrorBody,
   FinishExportResponse,
@@ -38,11 +38,11 @@ function snapshot(canvas: HTMLCanvasElement): Blob {
 export async function exportVideo(options: {
   handle: ShowcaseHandle;
   shots: readonly Shot[];
-  page: PageSize;
+  pages: readonly ScenePage[];
   onProgress: (fraction: number) => void;
 }): Promise<{ downloadUrl: string }> {
-  const { handle, shots, page, onProgress } = options;
-  const total = frameCount(shots, page, VIDEO_FPS);
+  const { handle, shots, pages, onProgress } = options;
+  const total = frameCount(shots, pages, VIDEO_FPS);
   const startBody: StartExportRequest = {
     widthPx: VIDEO_WIDTH_PX,
     heightPx: VIDEO_HEIGHT_PX,

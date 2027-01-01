@@ -5,7 +5,7 @@ import { useShowcase } from '../store.ts';
 
 export function ShotList() {
   const shots = useShowcase((state) => state.shots);
-  const page = useShowcase((state) => state.page);
+  const pages = useShowcase((state) => state.pages);
   const activeShotId = useShowcase((state) => state.activeShotId);
   const isPlaying = useShowcase((state) => state.isPlaying);
   const hasHandle = useShowcase((state) => state.handle !== null);
@@ -33,7 +33,7 @@ export function ShotList() {
         <h2 id="sequence-heading" ref={headingRef} tabIndex={-1}>
           Shots
         </h2>
-        <p className="muted total">Total {page ? Number(totalSeconds(shots, page).toFixed(1)) : 0}s</p>
+        <p className="muted total">Total {Number(totalSeconds(shots, pages).toFixed(1))}s</p>
       </div>
 
       {shots.length === 0 ? (

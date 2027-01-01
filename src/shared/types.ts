@@ -68,6 +68,8 @@ export interface CameraTemplate {
 export interface Shot {
   id: string;
   templateId: string;
+  /** The captured page this shot films. */
+  pageId: string;
 }
 
 /** Body of every non-2xx API response. */

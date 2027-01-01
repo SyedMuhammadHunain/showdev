@@ -2,13 +2,14 @@ import { advance, createRoot, flushSync, type RootStore } from '@react-three/fib
 import { createRef } from 'react';
 import { PerspectiveCamera, type Group, type WebGLRenderer } from 'three';
 import { VIDEO_HEIGHT_PX, VIDEO_WIDTH_PX } from '../../shared/config.ts';
-import type { Shot } from '../../shared/types.ts';
+import { placePages, VERTICAL_FOV_DEGREES } from '../../shared/timeline/index.ts';
+import type { CapturedPage, Shot } from '../../shared/types.ts';
 import type { Background } from './background.ts';
 import type { PageModel } from './page-model.ts';
 import type { RegionStore } from './region-store.ts';
 import { SceneContent } from './scene-content.tsx';
 import type { TileStore } from './tile-store.ts';
-import { applyView, cameraFor } from './view.ts';
+import { aimHeights, applyView } from './view.ts';
 
 /** How far ahead of playback tiles are loaded. */
 const LOOKAHEAD_SECONDS = 1;
@@ -22,8 +23,10 @@ export interface ShownPage {
 export interface ShowcaseRig {
   canvas: HTMLCanvasElement;
   renderer: WebGLRenderer;
-  show(next: ShownPage | null): void;
-  setShots(shots: readonly Shot[]): void;
+  /** The pages loaded so far. */
+  show(next: readonly ShownPage[]): void;
+  /** Every page of the video, which decides where each stands, and the shots that film them. */
+  setSequence(pages: readonly CapturedPage[], shots: readonly Shot[]): void;
   setBackground(background: Background): void;
   renderAt(seconds: number): void;
   prepare(seconds: number): Promise<void>;
@@ -37,7 +40,11 @@ export interface ShowcaseRig {
  * its container; a root configured by hand keeps it at video size whatever the layout does.
  * Throws when WebGL is unavailable.
  */
-export function createShowcaseRig(host: HTMLElement, initialShots: readonly Shot[]): ShowcaseRig {
+export function createShowcaseRig(
+  host: HTMLElement,
+  initialPages: readonly CapturedPage[],
+  initialShots: readonly Shot[],
+): ShowcaseRig {
   const canvas = document.createElement('canvas');
   const root = createRoot(canvas);
   const configured = root.configure({
@@ -52,7 +59,7 @@ export function createShowcaseRig(host: HTMLElement, initialShots: readonly Shot
       // R3F asks for 'high-performance', which comes out black in Chrome with Vulkan on some GPUs.
       powerPreference: 'default',
     },
-    camera: { fov: 35, near: 0.05, far: 100 },
+    camera: { fov: VERTICAL_FOV_DEGREES, near: 0.05, far: 100 },
   });
   if (configured.status === 'rejected') {
     configured.catch(() => {});
@@ -68,62 +75,71 @@ export function createShowcaseRig(host: HTMLElement, initialShots: readonly Shot
 
   const pivotRef = createRef<Group>();
   const contentRef = createRef<Group>();
-  let model: PageModel | null = null;
-  let tiles: TileStore | null = null;
-  let regions: RegionStore | null = null;
+  let shown: readonly ShownPage[] = [];
+  let pages = initialPages;
   let shots = initialShots;
   let background: Background = 'dark';
   let lastSeconds = 0;
   let disposed = false;
   let store: RootStore | null = null;
 
-  function aimHeight(page: PageModel['page'], seconds: number): number {
-    return cameraFor(page, shots, seconds).target[1];
+  /** Each loaded page with its aim height now and shortly after, null when out of sight. */
+  function inSight(seconds: number) {
+    const now = aimHeights(pages, shots, seconds);
+    const soon = aimHeights(pages, shots, seconds + LOOKAHEAD_SECONDS);
+    return shown.flatMap((page) => {
+      const i = pages.findIndex(({ id }) => id === page.model.page.id);
+      return i < 0 ? [] : [{ ...page, height: now[i]!, nextHeight: soon[i]! }];
+    });
+  }
+
+  function want({ tiles, height, nextHeight }: ReturnType<typeof inSight>[number]): void {
+    tiles.want([height, nextHeight].filter((y) => y !== null));
   }
 
   async function prepare(seconds: number): Promise<void> {
-    if (!model || !tiles || !regions) return;
+    if (shown.length === 0) return;
     // Each arriving picture redraws. At the old time, that would drop the ones loaded for this time.
     lastSeconds = seconds;
-    const height = aimHeight(model.page, seconds);
-    tiles.want([height, aimHeight(model.page, seconds + LOOKAHEAD_SECONDS)]);
-    await Promise.all([tiles.ready(height), regions.ready(seconds, height)]);
+    await Promise.all(
+      inSight(seconds).flatMap((page) => {
+        want(page);
+        const { tiles, regions, height } = page;
+        return [height === null ? null : tiles.ready(height), regions.ready(seconds, height)];
+      }),
+    );
   }
 
   function renderAt(seconds: number): void {
     if (disposed || !store) return;
     lastSeconds = seconds;
-    if (model && tiles && regions) {
-      const height = aimHeight(model.page, seconds);
-      tiles.want([height, aimHeight(model.page, seconds + LOOKAHEAD_SECONDS)]);
-      regions.show(seconds, height);
+    for (const page of inSight(seconds)) {
+      want(page);
+      page.regions.show(seconds, page.height);
     }
     const state = store.getState();
     const camera = state.camera;
     const pivot = pivotRef.current;
     const content = contentRef.current;
-    if (model && pivot && content && camera instanceof PerspectiveCamera) {
-      applyView({ camera, pivot, content }, model.page, shots, seconds);
+    if (shown.length > 0 && pivot && content && camera instanceof PerspectiveCamera) {
+      applyView({ camera, pivot, content }, pages, shots, seconds);
     }
     advance(seconds, false, state);
   }
 
-  function show(next: ShownPage | null): void {
-    if (disposed) return;
-    model = next?.model ?? null;
-    tiles = next?.tiles ?? null;
-    regions = next?.regions ?? null;
-    commit();
-  }
-
   function commit(): void {
-    model?.setBackground(background);
+    const places = placePages(pages);
+    const placed = shown.flatMap(({ model, regions }) => {
+      const place = places[pages.findIndex(({ id }) => id === model.page.id)];
+      if (!place) return [];
+      model.setBackground(background);
+      return [{ model, regions, position: [place.x, place.y, 0] as [number, number, number] }];
+    });
     // Committed synchronously so the meshes exist before the next renderAt.
     flushSync(() => {
       store = root.render(
         <SceneContent
-          model={model}
-          regions={regions}
+          pages={placed}
           background={background}
           pivotRef={pivotRef}
           contentRef={contentRef}
@@ -133,17 +149,24 @@ export function createShowcaseRig(host: HTMLElement, initialShots: readonly Shot
     renderAt(lastSeconds);
   }
 
-  show(null);
+  commit();
 
   return {
     canvas,
     get renderer() {
       return store!.getState().gl;
     },
-    show,
-    setShots(next) {
-      shots = next;
-      renderAt(lastSeconds);
+    show(next) {
+      if (disposed) return;
+      shown = next;
+      commit();
+    },
+    setSequence(nextPages, nextShots) {
+      const isMoved = nextPages !== pages;
+      pages = nextPages;
+      shots = nextShots;
+      if (isMoved) commit();
+      else renderAt(lastSeconds);
     },
     setBackground(next) {
       if (disposed || next === background) return;

@@ -9,7 +9,8 @@ import { usePreview } from './sequence/use-preview.ts';
 import { useShowcase } from './store.ts';
 
 export function App() {
-  const page = useShowcase((state) => state.page);
+  const pages = useShowcase((state) => state.pages);
+  const page = pages[0];
   const shots = useShowcase((state) => state.shots);
   const background = useShowcase((state) => state.background);
   const sceneError = useShowcase((state) => state.sceneError);
@@ -47,7 +48,7 @@ export function App() {
         )}
         <section className="stage" aria-label="Preview">
           <ShowcaseCanvas
-            page={page}
+            pages={pages}
             shots={shots}
             background={background}
             onBackgroundPicked={setBackground}

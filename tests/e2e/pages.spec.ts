@@ -1,0 +1,104 @@
+import { expect, test, type Page } from '@playwright/test';
+import { startFixtureSite } from '../fixture-server.ts';
+
+let site: Awaited<ReturnType<typeof startFixtureSite>>;
+test.beforeAll(async () => {
+  site = await startFixtureSite();
+});
+test.afterAll(() => site.stop());
+
+/** Counts the bytes of every texture WebGL holds, and the most it ever held at once. */
+function countTextureBytes() {
+  const sizes = new Map<WebGLTexture, number>();
+  const bound = new Map<number, WebGLTexture | null>();
+  const memory = { now: 0, peak: 0 };
+  Object.assign(window, { textureMemory: memory });
+  let unit = 0;
+  const gl = WebGL2RenderingContext.prototype;
+  const { activeTexture, bindTexture, texStorage2D, deleteTexture } = gl;
+  gl.activeTexture = function (next) {
+    unit = next;
+    activeTexture.call(this, next);
+  };
+  gl.bindTexture = function (target, texture) {
+    bound.set(unit, texture);
+    bindTexture.call(this, target, texture);
+  };
+  gl.texStorage2D = function (target, levels, format, width, height) {
+    let bytes = 0;
+    for (let level = 0; level < levels; level += 1) {
+      bytes += Math.max(1, width >> level) * Math.max(1, height >> level) * 4;
+    }
+    const texture = bound.get(unit);
+    if (texture) {
+      memory.now += bytes - (sizes.get(texture) ?? 0);
+      memory.peak = Math.max(memory.peak, memory.now);
+      sizes.set(texture, bytes);
+    }
+    texStorage2D.call(this, target, levels, format, width, height);
+  };
+  gl.deleteTexture = function (texture) {
+    if (texture) memory.now -= sizes.get(texture) ?? 0;
+    if (texture) sizes.delete(texture);
+    deleteTexture.call(this, texture);
+  };
+}
+
+/**
+ * Films six copies of the captured page, each with its own textures, and flies the row from end to
+ * end. Also draws three moments again after the camera was far away.
+ */
+function flySixPages(page: Page) {
+  return page.evaluate(async (store) => {
+    // The dev server hands out the same module instance the app uses.
+    const { useShowcase } = await import(/* @vite-ignore */ store);
+    const [captured] = useShowcase.getState().pages;
+    const pages = Array.from({ length: 6 }, (_, i) => ({ ...captured, id: `page-${i}` }));
+    const shots = [0, 5, 2].map((i, n) => ({
+      id: `shot-${n}`,
+      templateId: n === 1 ? 'bottom-right' : 'top-left',
+      pageId: `page-${i}`,
+    }));
+    useShowcase.setState({ pages, shots, handle: null });
+    while (!useShowcase.getState().handle) await new Promise((done) => setTimeout(done, 100));
+    const { handle } = useShowcase.getState();
+    const memory = (window as unknown as { textureMemory: { now: number; peak: number } })
+      .textureMemory;
+    const overviews = memory.now;
+    const draw = async (seconds: number): Promise<string> => {
+      await handle.prepare(seconds);
+      handle.renderAt(seconds);
+      return handle.canvas.toDataURL();
+    };
+    const moments = [1, 4.6, 8];
+    const first: string[] = [];
+    for (const seconds of moments) first.push(await draw(seconds));
+    for (let seconds = 0; seconds < 13; seconds += 0.2) await draw(seconds);
+    const again: string[] = [];
+    for (const seconds of moments) again.push(await draw(seconds));
+    return {
+      overviews,
+      peak: memory.peak,
+      isRepeatable: first.every((frame, i) => frame === again[i]),
+    };
+  }, '/src/web/store.ts');
+}
+
+test('six tall pages fit in GPU memory and draw the same way every time', async ({ page }) => {
+  await page.addInitScript(countTextureBytes);
+  await page.goto('/');
+  await page.getByLabel('Website link').fill(`${site.url}endless`);
+  await page.getByRole('button', { name: 'Capture', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Top-left/ })).toBeEnabled({ timeout: 60_000 });
+
+  const { overviews, peak, isRepeatable } = await flySixPages(page);
+  const megabytes = (bytes: number) => Math.round(bytes / 1024 / 1024);
+  console.log(
+    `GPU textures for six 30,000px pages: ${megabytes(overviews)} MB of small copies, ` +
+      `${megabytes(peak)} MB at the most`,
+  );
+  expect(isRepeatable).toBe(true);
+  expect(megabytes(overviews)).toBeLessThan(450);
+  // All six at full size would be several gigabytes.
+  expect(megabytes(peak)).toBeLessThan(1600);
+});
